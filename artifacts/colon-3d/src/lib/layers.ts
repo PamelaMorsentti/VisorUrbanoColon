@@ -465,6 +465,64 @@ export const EXTERNAL_LAYER_GROUPS = [
   "Riesgo e incendios",
   "Clima e hidrología",
   "Registros IDE Entre Ríos",
+  "Infraestructura y redes — IDE Entre Ríos",
+  "Censo y hábitat — IDE Entre Ríos",
+];
+
+
+// ── IDE Entre Ríos (IDEER) — infraestructura, redes, censo ──────────────────
+// GeoServer provincial: https://geoservicios.entrerios.gov.ar/geoserver/ows
+// Las capas son provinciales; se recomienda verlas con zoom sobre el ejido.
+const IDEER_OWS = "https://geoservicios.entrerios.gov.ar/geoserver/ows";
+const IDEER_ATTR = '&copy; <a href="https://geoservicios.entrerios.gov.ar" target="_blank">IDE Entre Ríos</a>';
+
+function ideerLayer(
+  id: string,
+  layer: string,
+  label: string,
+  description: string,
+  group: string,
+  color: string,
+  legendLabel: string,
+  opacity = 0.85,
+): ExternalLayerDef {
+  return {
+    id,
+    label,
+    description,
+    type: "wms",
+    url: IDEER_OWS,
+    wmsLayers: `geonode:${layer}`,
+    wmsFormat: "image/png",
+    wmsTransparent: true,
+    attribution: IDEER_ATTR,
+    color,
+    opacity,
+    group,
+    supportsGetFeatureInfo: true,
+    legend: [{ color, label: legendLabel }],
+  };
+}
+
+const G_INFRA = "Infraestructura y redes — IDE Entre Ríos";
+const G_CENSO = "Censo y hábitat — IDE Entre Ríos";
+
+const IDEER_INFRA_LAYERS: ExternalLayerDef[] = [
+  ideerLayer("ext_ideer_media_tension", "entreriosmediatensionlineas", "IDEER — Líneas de media tensión", "Red eléctrica de media tensión de Entre Ríos", G_INFRA, "#facc15", "Línea MT", 0.95),
+  ideerLayer("ext_ideer_calles", "vias_de_circulacion_30", "IDEER — Ejes de calle", "Vías de circulación (objeto IDERA 030202)", G_INFRA, "#e5e7eb", "Eje de calle"),
+  ideerLayer("ext_ideer_red_vial", "red_vial", "IDEER — Red vial", "Red vial provincial (objeto IDERA 030201)", G_INFRA, "#f97316", "Red vial"),
+  ideerLayer("ext_ideer_alcantarillas", "alcantarillas", "IDEER — Alcantarillas", "Alcantarillas relevadas (DPV Entre Ríos)", G_INFRA, "#0ea5e9", "Alcantarilla"),
+  ideerLayer("ext_ideer_puentes", "puentes", "IDEER — Puentes", "Puentes de la red vial", G_INFRA, "#a855f7", "Puente"),
+  ideerLayer("ext_ideer_obras_viales", "obras_construcciones_viales", "IDEER — Obras viales", "Obras y construcciones viales", G_INFRA, "#ef4444", "Obra vial"),
+  ideerLayer("ext_ideer_red_hidro", "red_hidro_2026", "IDEER — Red hidrográfica 2026", "Cursos de agua — red hidrográfica provincial", G_INFRA, "#3b82f6", "Curso de agua"),
+  ideerLayer("ext_ideer_curvas_nivel", "curvas_nivel", "IDEER — Curvas de nivel", "Curvas de nivel (objeto IDERA 050101)", G_INFRA, "#a16207", "Curva de nivel", 0.7),
+  ideerLayer("ext_ideer_pluviometros", "pluviometroser", "IDEER — Pluviómetros", "Red de pluviómetros de Entre Ríos", G_INFRA, "#06b6d4", "Pluviómetro"),
+];
+
+const IDEER_CENSO_LAYERS: ExternalLayerDef[] = [
+  ideerLayer("ext_ideer_radios_nbi", "radios_censales_nbi", "IDEER — Radios censales NBI", "Radios censales con indicador de NBI", G_CENSO, "#f43f5e", "Radio censal (NBI)", 0.6),
+  ideerLayer("ext_ideer_renabap", "renabap_er_dic_2024", "IDEER — Barrios populares RENABAP (dic. 2024)", "Registro Nacional de Barrios Populares — Entre Ríos", G_CENSO, "#fb923c", "Barrio popular", 0.7),
+  ideerLayer("ext_ideer_hitos", "hitos_escuelas_policias_varios", "IDEER — Escuelas, policía y otros hitos", "Equipamiento: escuelas, comisarías y hitos varios", G_CENSO, "#22c55e", "Equipamiento"),
 ];
 
 export const EXTERNAL_LAYERS: ExternalLayerDef[] = [
@@ -809,4 +867,6 @@ export const EXTERNAL_LAYERS: ExternalLayerDef[] = [
     supportsGetFeatureInfo: true,
     legend: [{ color: "#22c55e", label: "Perforaciones relevadas" }],
   },
+  ...IDEER_INFRA_LAYERS,
+  ...IDEER_CENSO_LAYERS,
 ];

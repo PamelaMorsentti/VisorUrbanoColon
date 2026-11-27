@@ -59,9 +59,23 @@ interface CatalogRow {
 
 const API_BASE = import.meta.env.VITE_API_BASE_URL ?? "";
 
+const STATIC_BY_ID = new Map(EXTERNAL_LAYERS.map((l) => [l.id, l]));
+
 function rowToLayerDef(row: CatalogRow): ExternalLayerDef | null {
   if (row.layerType === "geojson") return null; // not handled as tile layers
-  const display = DISPLAY_CONFIG[row.key] ?? { color: "#94a3b8" };
+  // Fallback: si la capa no está en DISPLAY_CONFIG, tomar el estilo de la
+  // definición estática (evita WMS opacos en JPEG para capas nuevas).
+  const staticDef = STATIC_BY_ID.get(row.key);
+  const display = DISPLAY_CONFIG[row.key] ?? (staticDef
+    ? {
+        color: staticDef.color,
+        opacity: staticDef.opacity,
+        maxZoom: staticDef.maxZoom,
+        subdomains: staticDef.subdomains,
+        wmsFormat: staticDef.wmsFormat,
+        wmsTransparent: staticDef.wmsTransparent,
+      }
+    : { color: "#94a3b8", wmsFormat: "image/png", wmsTransparent: true });
   return {
     id: row.key,
     label: row.label,
