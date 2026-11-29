@@ -86,7 +86,7 @@ Colon-Entre-Rios/
 │   ├── Manual-Completo-Colon3D.md
 │   └── Guia-QGIS-Reproyeccion-Zonificacion.md
 ├── Iniciar-Colon3D.bat   # Inicio rápido Windows (doble clic)
-├── .env                  # Variables de entorno (DATABASE_URL, etc.)
+├── .env.example          # Plantilla de variables (copiar a .env, que NO se versiona)
 ├── pnpm-workspace.yaml
 └── package.json
 ```
@@ -188,9 +188,19 @@ Tambien puedes iniciar con doble clic usando `Iniciar-Colon3D.bat` en la raiz de
 ## Base de Datos
 
 ### Conexión
-- **Motor**: PostgreSQL local (`localhost:5432`)
-- **Base**: `colondb` | **Usuario**: `postgres`
-- **Config**: variable `DATABASE_URL` en `.env` raíz
+
+La API usa `DATABASE_URL` (node-postgres + Drizzle). Funciona igual con PostgreSQL local o con **Supabase**.
+
+| Entorno | `DATABASE_URL` |
+|---|---|
+| Local | `postgres://postgres:<password>@localhost:5432/colondb` |
+| Supabase (recomendado) | `postgresql://postgres.<project-ref>:<password>@aws-0-<region>.pooler.supabase.com:5432/postgres?sslmode=require` |
+
+- Copiar `.env.example` → `.env` (raíz) y `artifacts/api-server/.env.example` → `artifacts/api-server/.env`. **`.env` está en `.gitignore`: nunca subirlo.**
+- En Supabase usar el **Session pooler (puerto 5432)** para Drizzle/node-postgres; el Transaction pooler (6543) no admite sentencias preparadas.
+- Habilitar PostGIS si se van a cargar capas vectoriales: `create extension if not exists postgis;`
+- Empujar el schema: `pnpm --filter @workspace/db exec drizzle-kit push`.
+- **Nunca** usar la `service_role` key de Supabase ni la contraseña de la base en variables `VITE_*`: todo lo que empieza con `VITE_` queda incrustado en el JavaScript público de Netlify.
 
 ### Tablas y enums (schema `public`)
 
@@ -223,14 +233,14 @@ psql -U postgres -d colondb -h localhost
 ```powershell
 # Con el servidor API corriendo:
 Invoke-RestMethod -Method Post -Uri http://localhost:3000/api/layers/catalog/bootstrap-external
-# Siembra idempotente las 10 capas externas
+# Siembra idempotente las capas externas (30 al 27/11/2026)
 ```
 
 ---
 
 ## Capas Externas
 
-10 capas de servicios nacionales integradas en el panel de capas:
+Definidas en `artifacts/colon-3d/src/lib/layers.ts` (`EXTERNAL_LAYERS`) y replicadas en `artifacts/api-server/src/lib/externalLayersSeed.ts` para el catálogo en DB. **Al agregar una capa, actualizar ambos archivos.** Capas originales:
 
 | ID | Label | Tipo | Proveedor |
 |---|---|---|---|
@@ -245,7 +255,28 @@ Invoke-RestMethod -Method Post -Uri http://localhost:3000/api/layers/catalog/boo
 | `ext_smn_precipitacion` | SMN — Precipitación media | WMS | Servicio Met. Nac. |
 | `ext_smn_temperatura` | SMN — Temperatura media | WMS | Servicio Met. Nac. |
 
-Las capas WMS con `supportsGetFeatureInfo: true` muestran atributos al hacer click en el mapa.
+### IDE Entre Ríos (IDEER) — infraestructura y censo
+
+GeoServer provincial `https://geoservicios.entrerios.gov.ar/geoserver/ows` (workspace `geonode`). Las capas son provinciales: conviene verlas con zoom sobre el ejido.
+
+| ID | Capa WMS | Grupo |
+|---|---|---|
+| `ext_ideer_media_tension` | `geonode:entreriosmediatensionlineas` | Infraestructura y redes |
+| `ext_ideer_calles` | `geonode:vias_de_circulacion_30` | Infraestructura y redes |
+| `ext_ideer_red_vial` | `geonode:red_vial` | Infraestructura y redes |
+| `ext_ideer_alcantarillas` | `geonode:alcantarillas` | Infraestructura y redes |
+| `ext_ideer_puentes` | `geonode:puentes` | Infraestructura y redes |
+| `ext_ideer_obras_viales` | `geonode:obras_construcciones_viales` | Infraestructura y redes |
+| `ext_ideer_red_hidro` | `geonode:red_hidro_2026` | Infraestructura y redes |
+| `ext_ideer_curvas_nivel` | `geonode:curvas_nivel` | Infraestructura y redes |
+| `ext_ideer_pluviometros` | `geonode:pluviometroser` | Infraestructura y redes |
+| `ext_ideer_radios_nbi` | `geonode:radios_censales_nbi` | Censo y hábitat |
+| `ext_ideer_renabap` | `geonode:renabap_er_dic_2024` | Censo y hábitat |
+| `ext_ideer_hitos` | `geonode:hitos_escuelas_policias_varios` | Censo y hábitat |
+
+Además están los registros CORUFA/CFI (perforistas, laboratorios, perforaciones). Catálogo completo de fuentes candidatas (energía, gas, telecom, censo, Overture, OSM) en el Proyecto: `claude/fuentes-datos-gis-colon.md`.
+
+Las capas WMS con `supportsGetFeatureInfo: true` muestran atributos al hacer click en el mapa. Si una capa existe en la DB pero no tiene estilo en `DISPLAY_CONFIG` (`useLayerCatalog.ts`), se usa el de la definición estática, o PNG transparente por defecto.
 
 ---
 
@@ -344,6 +375,18 @@ Invoke-RestMethod -Method Post -Uri http://localhost:3000/api/layers/catalog/boo
 
 ---
 
+## Seguridad
+
+Estado al 27/11/2026 y reglas para el repo **público**:
+
+- **Secretos**: `.env` dejó de versionarse (seguía en el historial desde el commit `a0f6648`; contenía solo una URL de PostgreSQL local, pero **cambiar esa contraseña** si se reutiliza). Usar `.env.example` como plantilla.
+- **Variables `VITE_*` son públicas**: `VITE_ADMIN_PASSWORD`, `VITE_OBRAS_MANUAL_ADMIN_TOKEN` y `VITE_OPENWEATHER_API_KEY` quedan legibles en el bundle de Netlify. No poner allí nada que deba ser secreto.
+- **Login de administrador solo en el navegador** (`src/lib/auth.ts`): la contraseña por defecto `colon2024` está en el código y la sesión se guarda en `localStorage`. Sirve para ocultar menús, **no protege datos**. Pendiente: migrar a **Supabase Auth** + Row Level Security.
+- **API sin autenticación** en los endpoints de escritura (`/layers/catalog/upsert`, `/layers/catalog/bootstrap-external`, `/obras/import-from-file`, `/tramites/matriculas` POST/PATCH) y con `cors()` abierto. `/tramites/matriculas` maneja DNI, CUIT, domicilio, teléfono y email. No exponer la API a Internet sin agregar autenticación (JWT de Supabase) y restringir CORS al dominio de Netlify.
+- `/obras/manual-entries` exige `x-admin-token` = `OBRAS_MANUAL_ADMIN_TOKEN` (≥16 caracteres). Ya no hay token por defecto.
+- `/obras/import-from-file?sourceFile=` solo acepta nombres `*.json`/`*.geojson` (se corrigió un path traversal).
+- **Datos personales en el repo**: `2020.xlsx`…`2025.xlsx`, `_temporal/` y `artifacts/planos-cleaning/*.csv` incluyen propietarios, constructores y domicilios de expedientes de obra. Evaluar sacarlos del repo público (Ley 25.326) y servirlos desde Supabase con acceso restringido.
+
 ## Notas y Pendientes
 
 ### Implementado ✅
@@ -358,7 +401,8 @@ Invoke-RestMethod -Method Post -Uri http://localhost:3000/api/layers/catalog/boo
 - **Health-check automático**: job periódico que pruebe cada WMS/TMS y actualice `health_status` + `last_error` en la tabla.
 - **Badge de salud de capas**: mostrar indicador visual (✓/⚠/✗) en el panel de capas basado en `health_status`.
 - **Módulo Obras Privadas**: ingestión del Excel histórico, geocodificación, vista de puntos y filtros.
-- **Módulo redes de servicios**: capas de agua, cloacas, pavimento, electricidad, gas.
+- **Módulo redes de servicios**: media tensión ya disponible vía IDEER (WMS). Faltan agua, cloacas, cordón cuneta, pavimento, conexiones y gas: hay DWG municipales a georreferenciar (ver `docs/` → guía de reproyección QGIS) y cargar a Supabase/PostGIS.
+- **Seguridad**: Supabase Auth + RLS, autenticación en la API, CORS restringido, sacar datos personales del repo.
 - **Alturas para extrusión 3D** de edificios (datos ya disponibles en `Edif_PAlta.geojson`).
 - Carga de ordenanzas urbanas como documentos vinculados a parcelas.
 

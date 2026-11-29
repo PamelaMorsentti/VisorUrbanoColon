@@ -46,7 +46,8 @@ const fileDatasetCache = new Map<PublicationLevel, CachedDataset>();
 
 const declarationTypes: DeclarationType[] = ["relevamiento", "nueva", "ampliacion", "proyectada"];
 const manualRequiredColumns = ["ingreso", "ubicacion", "propietario", "visado"] as const;
-const MANUAL_ADMIN_TOKEN = process.env.OBRAS_MANUAL_ADMIN_TOKEN || "colon-admin-manual";
+// Sin valor por defecto: si la variable no está definida, la carga manual queda deshabilitada.
+const MANUAL_ADMIN_TOKEN = (process.env.OBRAS_MANUAL_ADMIN_TOKEN ?? "").trim();
 
 function normalizeText(value: unknown): string {
   return String(value ?? "").trim().toLowerCase();
@@ -230,6 +231,7 @@ function resolveManualEntriesPath(): string {
 }
 
 function hasManualAdminAccess(req: Request): boolean {
+  if (MANUAL_ADMIN_TOKEN.length < 16) return false;
   const header = req.headers["x-admin-token"];
   if (Array.isArray(header)) return header.some((value) => value.trim() === MANUAL_ADMIN_TOKEN);
   if (typeof header !== "string") return false;
@@ -389,8 +391,13 @@ async function resolveDatasetPath(level: PublicationLevel): Promise<string> {
 }
 
 async function resolveDatasetPathByName(fileName: string): Promise<string> {
+  // Evitar path traversal (?sourceFile=../../.env): solo nombre de archivo .geojson/.json
+  const safeName = path.basename(fileName);
+  if (safeName !== fileName || !/^[\w.-]+\.(geo)?json$/i.test(safeName)) {
+    throw new Error("Nombre de dataset inválido");
+  }
   for (const dir of candidatePlanosDirs()) {
-    const candidate = path.join(dir, fileName);
+    const candidate = path.join(dir, safeName);
     try {
       await fs.access(candidate);
       return candidate;

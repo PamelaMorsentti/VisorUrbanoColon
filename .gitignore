@@ -50,3 +50,11 @@ Thumbs.db
 
 # Local ML workspace not needed for Netlify deploy
 ultralytics/
+
+# Secrets / entorno local (nunca versionar)
+.env
+.env.*
+!.env.example
+**/.env
+**/.env.*
+!**/.env.example
