@@ -1064,7 +1064,10 @@ function popupForWorkFeature(props: Record<string, unknown>, level: PublicationL
   const ncp = nonEmptyText(props.ncp_formatted ?? props.ncp);
   const fechaVisado = nonEmptyText(props.fecha_de_visado);
   const propietario = nonEmptyText(props.propietario ?? props.raw__propietario);
-  const constructor = nonEmptyText(props.constructor ?? props.raw__constructor);
+  // Ojo: props.constructor sin el campo devuelve Object.prototype.constructor
+  // (una función). Leer solo propiedades propias.
+  const ownProp = (key: string): unknown => (Object.prototype.hasOwnProperty.call(props, key) ? props[key] : undefined);
+  const constructor = nonEmptyText(ownProp("constructor") ?? ownProp("raw__constructor"));
   const estadoAvance = nonEmptyText(props.avance_de_obra ?? props.estado_avance ?? props.final_obra ?? props.condicion_del_tramite);
   const profesionalProyecto = nonEmptyText(props.profesional_proyecto ?? props.proyecto ?? props.raw__proyecto);
   const profesionalDireccion = nonEmptyText(props.direccion_de_obra ?? props.raw__direccion_de_obra);
