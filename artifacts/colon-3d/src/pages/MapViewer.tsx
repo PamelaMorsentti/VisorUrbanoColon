@@ -15,6 +15,7 @@ import CadastralSearch from "@/components/CadastralSearch";
 import { getDensityColor } from "@/components/DensidadPanel";
 import ParcelReport, { ReportData, LayerIntersection } from "@/components/ParcelReport";
 import BaseMapSelector, { DARK_BASE } from "@/components/BaseMapSelector";
+import { viaWmsProxy, parseFeatureInfoXml } from "@/lib/wmsProxy";
 import RegionalInfoPanel from "@/components/RegionalInfoPanel";
 import MeasureTool, { type MeasureMode } from "@/components/MeasureTool";
 import LayerUpload from "@/components/LayerUpload";
@@ -33,6 +34,26 @@ import { area, bbox, booleanIntersects, buffer, featureCollection, intersect, un
 
 const BASE_PATH = import.meta.env.BASE_URL.replace(/\/$/, "");
 const API_BASE = import.meta.env.VITE_API_BASE_URL ?? (import.meta.env.DEV ? "http://localhost:5180" : "");
+
+type FeatureInfoJson = {
+  features?: Array<{
+    id?: string | number;
+    properties?: Record<string, unknown>;
+    geometry?: { type?: string } | null;
+  }>;
+};
+
+function propsFromFeatureInfoJson(json: FeatureInfoJson): Record<string, unknown> | null {
+  const firstFeature = json.features?.[0];
+  if (!firstFeature) return null;
+  return firstFeature.properties && Object.keys(firstFeature.properties).length > 0
+    ? firstFeature.properties
+    : {
+      _feature_id: firstFeature.id ?? "sin_id",
+      _geometry_type: firstFeature.geometry?.type ?? "unknown",
+      _note: "Entidad encontrada sin atributos publicados",
+    };
+}
 const DATA_CACHE_BUST = String(Date.now());
 
 type LeafletLayer = L.GeoJSON | L.LayerGroup;
@@ -1852,8 +1873,10 @@ export default function MapViewer() {
             const x = String(Math.round(pt.x));
             const y = String(Math.round(pt.y));
 
-            const res = API_BASE
-              ? await fetch(
+            let props: Record<string, unknown> | null = null;
+
+            if (API_BASE) {
+              const res = await fetch(
                 `${API_BASE}/api/layers/catalog/${encodeURIComponent(extDef.id)}/feature-info?`
                 + new URLSearchParams({
                   bbox,
@@ -1867,46 +1890,60 @@ export default function MapViewer() {
                   buffer: "12",
                 }).toString(),
                 { signal: AbortSignal.timeout(7000) },
-              )
-              : await fetch(
-                `${extDef.url}?`
-                + new URLSearchParams({
-                  SERVICE: "WMS",
-                  VERSION: "1.1.1",
-                  REQUEST: "GetFeatureInfo",
-                  LAYERS: extDef.wmsLayers ?? "",
-                  QUERY_LAYERS: extDef.wmsLayers ?? "",
-                  INFO_FORMAT: "application/json",
-                  FEATURE_COUNT: "5",
-                  X: x,
-                  Y: y,
-                  WIDTH: String(size.x),
-                  HEIGHT: String(size.y),
-                  BBOX: bbox,
-                  SRS: srs,
-                  BUFFER: "12",
-                }).toString(),
-                { signal: AbortSignal.timeout(6000) },
               );
+              if (!res.ok) continue;
+              const json = await res.json() as FeatureInfoJson;
+              props = propsFromFeatureInfoJson(json);
+            } else {
+              // Sitio publicado: se consulta a través del intermediario de Netlify
+              // (/wms-proxy/...) para evitar el bloqueo CORS del navegador.
+              // Primero JSON; si el servidor no lo soporta, XML (GML / ArcGIS).
+              for (const infoFormat of ["application/json", "application/vnd.ogc.gml", "text/xml"]) {
+                const res = await fetch(
+                  `${viaWmsProxy(extDef.url)}?`
+                  + new URLSearchParams({
+                    SERVICE: "WMS",
+                    VERSION: "1.1.1",
+                    REQUEST: "GetFeatureInfo",
+                    LAYERS: extDef.wmsLayers ?? "",
+                    QUERY_LAYERS: extDef.wmsLayers ?? "",
+                    STYLES: "",
+                    INFO_FORMAT: infoFormat,
+                    FEATURE_COUNT: "5",
+                    X: x,
+                    Y: y,
+                    WIDTH: String(size.x),
+                    HEIGHT: String(size.y),
+                    BBOX: bbox,
+                    SRS: srs,
+                    BUFFER: "12",
+                  }).toString(),
+                  { signal: AbortSignal.timeout(8000) },
+                );
+                if (!res.ok) continue;
+                const text = await res.text();
+                const trimmed = text.trim();
+                if (trimmed.startsWith("<!doctype html") || trimmed.startsWith("<!DOCTYPE html")) {
+                  // index.html de Netlify: el intermediario no está configurado para este host
+                  break;
+                }
+                if (trimmed.startsWith("{")) {
+                  try {
+                    props = propsFromFeatureInfoJson(JSON.parse(trimmed) as FeatureInfoJson);
+                    break; // JSON válido (con o sin resultados): no probar otros formatos
+                  } catch {
+                    continue;
+                  }
+                }
+                if (trimmed.startsWith("<")) {
+                  if (/ServiceException/i.test(trimmed)) continue; // formato no soportado
+                  props = parseFeatureInfoXml(trimmed);
+                  break;
+                }
+              }
+            }
 
-            if (!res.ok) continue;
-            const json = await res.json() as {
-              features?: Array<{
-                id?: string | number;
-                properties?: Record<string, unknown>;
-                geometry?: { type?: string };
-              }>;
-            };
-            const firstFeature = json.features?.[0];
-            if (firstFeature) {
-              const props = firstFeature.properties && Object.keys(firstFeature.properties).length > 0
-                ? firstFeature.properties
-                : {
-                  _feature_id: firstFeature.id ?? "sin_id",
-                  _geometry_type: firstFeature.geometry?.type ?? "unknown",
-                  _note: "Entidad encontrada sin atributos publicados",
-                };
-
+            if (props) {
               setExternalLayerInfo({ status: "result", layerLabel: extDef.label, props });
               return;
             }
@@ -1920,7 +1957,7 @@ export default function MapViewer() {
             status: "error",
             message: API_BASE
               ? "No se pudo consultar atributos de la capa externa en este momento."
-              : "No se pudo consultar atributos (posible restricción CORS del servicio externo).",
+              : "El servicio externo no respondió a la consulta de atributos. Probá de nuevo en unos segundos.",
           });
           return;
         }
