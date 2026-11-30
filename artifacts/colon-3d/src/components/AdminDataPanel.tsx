@@ -205,7 +205,7 @@ export default function AdminDataPanel({ basePath, open, onClose }: AdminDataPan
       if (filters.minM2 && m2 < Number(filters.minM2)) return false;
       if (filters.maxM2 && m2 > Number(filters.maxM2)) return false;
       if (filters.profesional && !normalizeText(p.profesional_proyecto).includes(normalizeText(filters.profesional))) return false;
-      if (filters.constructor && !normalizeText(p.constructor).includes(normalizeText(filters.constructor))) return false;
+      if (filters.constructor && !normalizeText(Object.prototype.hasOwnProperty.call(p, "constructor") ? p.constructor : "").includes(normalizeText(filters.constructor))) return false;
       if (filters.propietario && !normalizeText(p.propietario).includes(normalizeText(filters.propietario))) return false;
       if (filters.destino && !normalizeText(p.destino_uso).includes(normalizeText(filters.destino))) return false;
 
