@@ -14,7 +14,7 @@ import ZonaLegend from "@/components/ZonaLegend";
 import CadastralSearch from "@/components/CadastralSearch";
 import { getDensityColor } from "@/components/DensidadPanel";
 import ParcelReport, { ReportData, LayerIntersection } from "@/components/ParcelReport";
-import BaseMapSelector from "@/components/BaseMapSelector";
+import BaseMapSelector, { DARK_BASE } from "@/components/BaseMapSelector";
 import RegionalInfoPanel from "@/components/RegionalInfoPanel";
 import MeasureTool, { type MeasureMode } from "@/components/MeasureTool";
 import LayerUpload from "@/components/LayerUpload";
@@ -1799,17 +1799,17 @@ export default function MapViewer() {
     leafletMapRef.current = map;
     mapRef.current = map;
 
-    const baseTile = L.tileLayer("https://{s}.basemaps.cartocdn.com/dark_nolabels/{z}/{x}/{y}{r}.png", {
-      attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> &copy; <a href="https://carto.com/">CARTO</a>',
-      subdomains: "abcd",
-      maxZoom: 20,
+    const baseTile = L.tileLayer(DARK_BASE.url, {
+      attribution: DARK_BASE.attribution,
+      maxZoom: 22,
+      maxNativeZoom: DARK_BASE.maxNativeZoom,
       opacity: 0.9,
     }).addTo(map);
     tileLayerRef.current = baseTile;
 
-    const baseLabels = L.tileLayer("https://{s}.basemaps.cartocdn.com/dark_only_labels/{z}/{x}/{y}{r}.png", {
-      subdomains: "abcd",
-      maxZoom: 20,
+    const baseLabels = L.tileLayer(DARK_BASE.labelsUrl, {
+      maxZoom: 22,
+      maxNativeZoom: DARK_BASE.maxNativeZoom,
       opacity: 0.7,
       pane: "overlayPane",
     }).addTo(map);

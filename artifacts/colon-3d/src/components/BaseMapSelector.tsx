@@ -27,16 +27,39 @@ interface BaseMap {
   isExternal?: boolean;
 }
 
+// ── Fondo oscuro por defecto ────────────────────────────────────────────────
+// Desde 2026 CARTO exige una API key gratuita (carto.com/basemaps/apikey); sin
+// ella, sus mosaicos muestran la marca "API KEY REQUIRED". Si se define
+// VITE_CARTO_API_KEY se usa CARTO Dark Matter; si no, Esri Dark Gray Canvas,
+// que no requiere clave.
+const CARTO_KEY = (import.meta as unknown as { env: { VITE_CARTO_API_KEY?: string } }).env
+  .VITE_CARTO_API_KEY?.trim();
+
+export const DARK_BASE = CARTO_KEY
+  ? {
+      url: `https://basemaps.cartocdn.com/rastertiles/dark_nolabels/{z}/{x}/{y}{r}.png?key=${CARTO_KEY}`,
+      labelsUrl: `https://basemaps.cartocdn.com/rastertiles/dark_only_labels/{z}/{x}/{y}{r}.png?key=${CARTO_KEY}`,
+      attribution:
+        '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> &copy; <a href="https://carto.com/attributions">CARTO</a>',
+      maxNativeZoom: 20,
+    }
+  : {
+      url: "https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}",
+      labelsUrl:
+        "https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Reference/MapServer/tile/{z}/{y}/{x}",
+      attribution: "Tiles &copy; Esri — Esri, HERE, Garmin, &copy; OpenStreetMap contributors",
+      maxNativeZoom: 16,
+    };
+
 export const BASE_MAPS: BaseMap[] = [
   {
     id: "dark",
     label: "Oscuro",
     emoji: "🌑",
-    url: "https://{s}.basemaps.cartocdn.com/dark_nolabels/{z}/{x}/{y}{r}.png",
-    attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> &copy; <a href="https://carto.com/attributions">CARTO</a>',
+    url: DARK_BASE.url,
+    attribution: DARK_BASE.attribution,
     maxZoom: 22,
-    maxNativeZoom: 20,
-    subdomains: ["a", "b", "c", "d"],
+    maxNativeZoom: DARK_BASE.maxNativeZoom,
     usesLabelOverlay: true,
   },
   {
