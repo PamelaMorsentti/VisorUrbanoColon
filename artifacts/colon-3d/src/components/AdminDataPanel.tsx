@@ -162,11 +162,20 @@ export default function AdminDataPanel({ basePath, open, onClose }: AdminDataPan
         const adminPath = `${basePath}/data/planos/obras-admin.geojson`;
         const professionalPath = `${basePath}/data/planos/obras-professional.geojson`;
 
-        const adminRes = await fetch(adminPath);
-        const selectedRes = adminRes.ok ? adminRes : await fetch(professionalPath);
-
-        if (!selectedRes.ok) throw new Error("No se pudo cargar el dataset de obras.");
-        const raw = await selectedRes.json() as GeoCollection;
+        // obras-admin.geojson (con datos personales) ya no se publica en el sitio.
+        // Si falta, Netlify devuelve index.html con 200: por eso se valida el JSON.
+        let raw: GeoCollection | null = null;
+        for (const candidate of [adminPath, professionalPath]) {
+          try {
+            const res = await fetch(candidate);
+            if (!res.ok) continue;
+            const parsed = await res.json() as GeoCollection;
+            if (Array.isArray(parsed?.features)) { raw = parsed; break; }
+          } catch {
+            // probar el siguiente archivo
+          }
+        }
+        if (!raw) throw new Error("No se pudo cargar el dataset de obras.");
         const features = Array.isArray(raw.features) ? raw.features : [];
 
         if (!cancelled) {

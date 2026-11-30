@@ -58,3 +58,10 @@ ultralytics/
 **/.env
 **/.env.*
 !**/.env.example
+
+# Datos personales: nunca versionar (Ley 25.326). Respaldo fuera del repo.
+/20*.xlsx
+_temporal/diseno_fuentes/20*.csv
+artifacts/planos-cleaning/*
+!artifacts/planos-cleaning/README.md
+artifacts/colon-3d/public/data/planos/obras-admin.geojson
