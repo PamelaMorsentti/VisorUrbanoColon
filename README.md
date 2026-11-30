@@ -377,15 +377,20 @@ Invoke-RestMethod -Method Post -Uri http://localhost:3000/api/layers/catalog/boo
 
 ## Seguridad
 
-Estado al 27/11/2026 y reglas para el repo **público**:
+Estado al 29/11/2026. El repo y el sitio son **públicos**: todo lo que esté en GitHub o en `public/` lo puede descargar cualquiera.
 
-- **Secretos**: `.env` dejó de versionarse (seguía en el historial desde el commit `a0f6648`; contenía solo una URL de PostgreSQL local, pero **cambiar esa contraseña** si se reutiliza). Usar `.env.example` como plantilla.
-- **Variables `VITE_*` son públicas**: `VITE_ADMIN_PASSWORD`, `VITE_OBRAS_MANUAL_ADMIN_TOKEN` y `VITE_OPENWEATHER_API_KEY` quedan legibles en el bundle de Netlify. No poner allí nada que deba ser secreto.
-- **Login de administrador solo en el navegador** (`src/lib/auth.ts`): la contraseña por defecto `colon2024` está en el código y la sesión se guarda en `localStorage`. Sirve para ocultar menús, **no protege datos**. Pendiente: migrar a **Supabase Auth** + Row Level Security.
-- **API sin autenticación** en los endpoints de escritura (`/layers/catalog/upsert`, `/layers/catalog/bootstrap-external`, `/obras/import-from-file`, `/tramites/matriculas` POST/PATCH) y con `cors()` abierto. `/tramites/matriculas` maneja DNI, CUIT, domicilio, teléfono y email. No exponer la API a Internet sin agregar autenticación (JWT de Supabase) y restringir CORS al dominio de Netlify.
-- `/obras/manual-entries` exige `x-admin-token` = `OBRAS_MANUAL_ADMIN_TOKEN` (≥16 caracteres). Ya no hay token por defecto.
-- `/obras/import-from-file?sourceFile=` solo acepta nombres `*.json`/`*.geojson` (se corrigió un path traversal).
-- **Datos personales en el repo**: `2020.xlsx`…`2025.xlsx`, `_temporal/` y `artifacts/planos-cleaning/*.csv` incluyen propietarios, constructores y domicilios de expedientes de obra. Evaluar sacarlos del repo público (Ley 25.326) y servirlos desde Supabase con acceso restringido.
+### Corregido
+- **Datos personales fuera del repo y del sitio** (Ley 25.326):
+  - Se quitaron `2020.xlsx`…`2025.xlsx`, `_temporal/diseno_fuentes/20*.csv`, la carpeta `artifacts/planos-cleaning/` y `public/data/planos/obras-admin.geojson`. Ahora están en `.gitignore`; el respaldo completo se guardó fuera de GitHub.
+  - `Parcela.geojson`, `SuperP.geojson` y `parcela_inundacion_cota10.geojson` ya no traen el nombre de titulares **privados** (solo el de organismos públicos). La capa de titularidad usa el campo precalculado `titularidad_clase`.
+  - `obras-professional.geojson` ya no trae propietario, profesional, dirección de obra, estructura, constructor ni empresa.
+- **Secretos**: `.env` no se versiona (sigue en el historial desde `a0f6648`: si esa contraseña se reutiliza, cambiarla). Usar `.env.example`.
+- **API**: CORS limitado al sitio de Netlify y a localhost (`ALLOWED_ORIGINS`). `/obras/manual-entries` exige `OBRAS_MANUAL_ADMIN_TOKEN` (≥16 caracteres, sin valor por defecto). `/obras/import-from-file` ya no permite leer archivos fuera de su carpeta.
+
+### Pendiente (requiere decisión o trabajo mayor)
+- **Historial de Git y GitHub LFS**: los archivos borrados siguen en commits viejos y en el almacenamiento LFS del repo. Para eliminarlos del todo hay que reescribir el historial (`git filter-repo` + force push) y pedir a GitHub Support que purgue los objetos LFS, o crear un repo nuevo limpio. Los deploys viejos de Netlify también conservan copias: borrarlos desde *Deploys*.
+- **Login de administrador solo en el navegador** (`src/lib/auth.ts`): la contraseña por defecto `colon2024` está en el código y todo `VITE_*` es público. Sirve para ordenar menús, **no protege nada**. Solución: Supabase Auth + Row Level Security, y servir los datos sensibles desde Supabase solo a usuarios autenticados.
+- **API sin autenticación** en escrituras (`/layers/catalog/*`, `/obras/import-from-file`, `/tramites/matriculas`). Hoy corre solo en la PC local; no publicarla sin agregar verificación del token de Supabase.
 
 ## Notas y Pendientes
 

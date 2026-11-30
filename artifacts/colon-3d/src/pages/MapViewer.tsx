@@ -789,7 +789,10 @@ function preprocessParcelaTitularidad(data: FeatureCollection): FeatureCollectio
     ...data,
     features: data.features.map((feature: FeatureCollection) => {
       const props = (feature?.properties || {}) as Record<string, unknown>;
-      const titularidad = classifyParcelOwner(props.NOMBRE);
+      // Los archivos públicos ya traen titularidad_clase precalculada y sin nombres
+      // de titulares privados (protección de datos personales).
+      const titularidad = (props.titularidad_clase as ParcelOwnerClass | undefined)
+        ?? classifyParcelOwner(props.NOMBRE);
       return {
         ...feature,
         properties: {
