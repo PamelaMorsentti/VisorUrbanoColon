@@ -5,6 +5,56 @@
 [build.environment]
   NODE_VERSION = "20"
 
+# Intermediario para consultas WMS GetFeatureInfo (evita el bloqueo CORS).
+# Debe ir ANTES de la regla general "/*". Lista sincronizada con src/lib/wmsProxy.ts
+[[redirects]]
+  from = "/wms-proxy/ideer/*"
+  to = "https://geoservicios.entrerios.gov.ar/:splat"
+  status = 200
+  force = true
+
+[[redirects]]
+  from = "/wms-proxy/ign/*"
+  to = "https://wms.ign.gob.ar/:splat"
+  status = 200
+  force = true
+
+[[redirects]]
+  from = "/wms-proxy/inta/*"
+  to = "https://geointa.inta.gob.ar/:splat"
+  status = 200
+  force = true
+
+[[redirects]]
+  from = "/wms-proxy/conae/*"
+  to = "https://geoservicios.conae.gov.ar/:splat"
+  status = 200
+  force = true
+
+[[redirects]]
+  from = "/wms-proxy/conae2/*"
+  to = "https://geoservicios2.conae.gov.ar/:splat"
+  status = 200
+  force = true
+
+[[redirects]]
+  from = "/wms-proxy/ambiente/*"
+  to = "https://sig.ambiente.gob.ar/:splat"
+  status = 200
+  force = true
+
+[[redirects]]
+  from = "/wms-proxy/segemar/*"
+  to = "https://repositorio.segemar.gov.ar/:splat"
+  status = 200
+  force = true
+
+[[redirects]]
+  from = "/wms-proxy/terrascope/*"
+  to = "https://services.terrascope.be/:splat"
+  status = 200
+  force = true
+
 [[redirects]]
   from = "/*"
   to = "/index.html"

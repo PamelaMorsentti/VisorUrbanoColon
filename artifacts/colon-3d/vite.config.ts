@@ -39,6 +39,47 @@ export default defineConfig({
         target: "http://localhost:5180",
         changeOrigin: true,
       },
+      // Intermediario WMS (igual que netlify.toml): ver src/lib/wmsProxy.ts
+      "/wms-proxy/ideer": {
+        target: "https://geoservicios.entrerios.gov.ar",
+        changeOrigin: true,
+        rewrite: (p: string) => p.replace(/^\/wms-proxy\/ideer/, ""),
+      },
+      "/wms-proxy/ign": {
+        target: "https://wms.ign.gob.ar",
+        changeOrigin: true,
+        rewrite: (p: string) => p.replace(/^\/wms-proxy\/ign/, ""),
+      },
+      "/wms-proxy/inta": {
+        target: "https://geointa.inta.gob.ar",
+        changeOrigin: true,
+        rewrite: (p: string) => p.replace(/^\/wms-proxy\/inta/, ""),
+      },
+      "/wms-proxy/conae": {
+        target: "https://geoservicios.conae.gov.ar",
+        changeOrigin: true,
+        rewrite: (p: string) => p.replace(/^\/wms-proxy\/conae/, ""),
+      },
+      "/wms-proxy/conae2": {
+        target: "https://geoservicios2.conae.gov.ar",
+        changeOrigin: true,
+        rewrite: (p: string) => p.replace(/^\/wms-proxy\/conae2/, ""),
+      },
+      "/wms-proxy/ambiente": {
+        target: "https://sig.ambiente.gob.ar",
+        changeOrigin: true,
+        rewrite: (p: string) => p.replace(/^\/wms-proxy\/ambiente/, ""),
+      },
+      "/wms-proxy/segemar": {
+        target: "https://repositorio.segemar.gov.ar",
+        changeOrigin: true,
+        rewrite: (p: string) => p.replace(/^\/wms-proxy\/segemar/, ""),
+      },
+      "/wms-proxy/terrascope": {
+        target: "https://services.terrascope.be",
+        changeOrigin: true,
+        rewrite: (p: string) => p.replace(/^\/wms-proxy\/terrascope/, ""),
+      },
     },
     fs: {
       strict: true,
