@@ -16,6 +16,7 @@ import { getDensityColor } from "@/components/DensidadPanel";
 import ParcelReport, { ReportData, LayerIntersection } from "@/components/ParcelReport";
 import BaseMapSelector, { DARK_BASE } from "@/components/BaseMapSelector";
 import { viaWmsProxy, parseFeatureInfoXml } from "@/lib/wmsProxy";
+import { useExclusivePanels } from "@/lib/useExclusivePanels";
 import RegionalInfoPanel from "@/components/RegionalInfoPanel";
 import MeasureTool, { type MeasureMode } from "@/components/MeasureTool";
 import LayerUpload from "@/components/LayerUpload";
@@ -1309,6 +1310,21 @@ export default function MapViewer() {
   useEffect(() => { catalogLayersRef.current = catalogLayers; }, [catalogLayers]);
 
   const [externalLayerInfo, setExternalLayerInfo] = useState<ExternalFeatureInfoState | null>(null);
+
+  // Paneles del lado derecho: solo uno abierto a la vez (el último que se abre
+  // cierra a los demás) para que no se tapen entre sí.
+  useExclusivePanels([
+    { key: "inundacion", open: floodSimulationPanelOpen, close: () => setFloodSimulationPanelOpen(false) },
+    { key: "regional", open: regionalInfoOpen, close: () => setRegionalInfoOpen(false) },
+    { key: "leyendaZonas", open: zonaLegendOpen, close: () => setZonaLegendOpen(false) },
+    { key: "analisis", open: analysisPanelOpen, close: () => setAnalysisPanelOpen(false) },
+    { key: "cargaCapas", open: uploadPanelOpen, close: () => setUploadPanelOpen(false) },
+    {
+      key: "infoElemento",
+      open: Boolean(selectedFeature) || Boolean(externalLayerInfo),
+      close: () => { setSelectedFeature(null); setExternalLayerInfo(null); },
+    },
+  ]);
 
   useEffect(() => {
     if (!visibleLayers.zonas && zonaLegendOpen) {

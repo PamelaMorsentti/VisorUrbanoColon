@@ -315,6 +315,25 @@ export default function Header({
     return () => document.removeEventListener("mousedown", onPointerDown);
   }, []);
 
+  // Al abrirse un panel desde un menú, cerrar los menús desplegables para que
+  // no queden tapando el panel recién abierto.
+  const anyPanelOpenKey = [
+    layersPanelOpen, cadastralOpen, zonaLegendOpen, analysisPanelOpen,
+    uploadPanelOpen, regionalInfoOpen, floodSimulationPanelOpen,
+  ].map((v) => (v ? "1" : "0")).join("");
+  const previousPanelKey = useRef(anyPanelOpenKey);
+  useEffect(() => {
+    const prev = previousPanelKey.current;
+    previousPanelKey.current = anyPanelOpenKey;
+    const somethingOpened = [...anyPanelOpenKey].some((c, i) => c === "1" && prev[i] !== "1");
+    if (somethingOpened) {
+      setNavMenuOpen(false);
+      setLayersMenuOpen(false);
+      setAnalysisMenuOpen(false);
+      setRiskMenuOpen(false);
+    }
+  }, [anyPanelOpenKey]);
+
   useEffect(() => {
     const q = searchQuery.trim();
     if (q.length < 3) {
