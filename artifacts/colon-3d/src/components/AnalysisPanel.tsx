@@ -189,7 +189,7 @@ export default function AnalysisPanel({
                   <div className="text-[10px] uppercase tracking-wide text-muted-foreground">Anos</div>
                   <button type="button" onClick={onSelectAllObrasYears} className="text-[10px] text-primary hover:underline">Todos</button>
                 </div>
-                <div className="grid grid-cols-4 gap-1">
+                <div className="grid grid-cols-4 gap-1 max-h-40 overflow-y-auto pr-1">
                   {obrasYearOptions.map((year) => (
                     <MiniButton
                       key={year}
