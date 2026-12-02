@@ -743,7 +743,7 @@ export default function Header({
                     Seleccionar todos
                   </button>
                 </div>
-                <div className="grid grid-cols-3 gap-1">
+                <div className="grid grid-cols-3 gap-1 max-h-48 overflow-y-auto pr-1">
                   {obrasYearOptions.map((year) => {
                     const checked = selectedObrasYears.includes(year);
                     return (
