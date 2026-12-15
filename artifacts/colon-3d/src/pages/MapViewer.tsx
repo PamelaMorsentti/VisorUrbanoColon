@@ -30,6 +30,11 @@ import { hasPermission } from "@/lib/auth";
 import { LAYERS, COLON_CENTER, COLON_ZOOM, ZONA_COLORS } from "@/lib/layers";
 import { useLayerCatalog } from "@/hooks/useLayerCatalog";
 import { ZONA_NORMAS } from "@/lib/zonaData";
+import {
+  buildParcelInsight, readParcelParam, writeParcelParam, computeExplore, crownMetrics,
+  computeCanopyGrid, canopyColor,
+  type ParcelInsight, type ExploreIndicator, type LegendItem,
+} from "@/lib/parcelInsights";
 import { fetchColonHydrology } from "@/lib/hydrology";
 import { area, bbox, booleanIntersects, buffer, featureCollection, intersect, union } from "@turf/turf";
 
@@ -199,6 +204,41 @@ function computeLineAngle(geometry: Geometry): number {
   if (angle > 90) angle -= 180;
   if (angle < -90) angle += 180;
   return -angle; // negate for CSS screen coordinate system
+}
+
+// Label placement for a street segment: point at half the line length and the
+// rotation of the sub-segment that contains it, both measured in Web Mercator
+// (the projection Leaflet draws with), so the text follows the axis on screen.
+// The previous approach used the middle vertex (often an end point on 2-vertex
+// segments, i.e. the corner) and raw lon/lat degrees, which skews the angle
+// by ~sec(lat) at Colón's latitude.
+function computeLineLabelPlacement(geometry: Geometry): { latlng: [number, number]; angle: number } | null {
+  if (geometry?.type !== "LineString") return null;
+  const coords = geometry.coordinates;
+  if (!coords || coords.length < 2) return null;
+  const toRad = Math.PI / 180;
+  const proj = (coords as number[][]).map(([lng, lat]) => [lng * toRad, Math.log(Math.tan(Math.PI / 4 + (lat * toRad) / 2))]);
+  const segLens: number[] = [];
+  let total = 0;
+  for (let i = 0; i < proj.length - 1; i++) {
+    const l = Math.hypot(proj[i + 1][0] - proj[i][0], proj[i + 1][1] - proj[i][1]);
+    segLens.push(l);
+    total += l;
+  }
+  if (total === 0) return null;
+  let target = total / 2;
+  let i = 0;
+  while (i < segLens.length - 1 && target > segLens[i]) { target -= segLens[i]; i++; }
+  const t = segLens[i] > 0 ? target / segLens[i] : 0;
+  const [x1, y1] = proj[i];
+  const [x2, y2] = proj[i + 1];
+  const lng = coords[i][0] + (coords[i + 1][0] - coords[i][0]) * t;
+  const lat = coords[i][1] + (coords[i + 1][1] - coords[i][1]) * t;
+  // Screen y grows downward, Mercator y grows northward → negate dy for CSS.
+  let angle = Math.atan2(-(y2 - y1), x2 - x1) * 180 / Math.PI;
+  if (angle > 90) angle -= 180;
+  if (angle < -90) angle += 180;
+  return { latlng: [lat, lng], angle };
 }
 
 function computePolygonAreaM2(coords: number[][]): number {
@@ -1253,6 +1293,16 @@ export default function MapViewer() {
     geometry?: Geometry | null;
   } | null>(null);
   const [selectedZona, setSelectedZona] = useState<string | null>(null);
+  const [parcelInsight, setParcelInsight] = useState<ParcelInsight | null>(null);
+  const [parcelInsightLoading, setParcelInsightLoading] = useState(false);
+  const [exploreIndicator, setExploreIndicator] = useState<ExploreIndicator | null>(null);
+  const [exploreLegend, setExploreLegend] = useState<{ legend: LegendItem[]; note?: string; loading: boolean } | null>(null);
+  const exploreLayerRef = useRef<L.GeoJSON | null>(null);
+  const exploreZonaCacheRef = useRef<Array<string | null> | null>(null);
+  const [canopyActive, setCanopyActive] = useState(false);
+  const [canopyStats, setCanopyStats] = useState<{ copas: number; totalCopasM2: number; celdas: number; loading: boolean } | null>(null);
+  const canopyLayerRef = useRef<L.LayerGroup | null>(null);
+  const initialParcelParamRef = useRef<string | null>(readParcelParam());
   const [reportData, setReportData] = useState<ReportData | null>(null);
   const [loadedSources, setLoadedSources] = useState<Set<string>>(new Set());
   const [mapReady, setMapReady] = useState(false);
@@ -1574,16 +1624,39 @@ export default function MapViewer() {
   const createLabelLayer = useCallback((layerDef: typeof LAYERS[number], data: FeatureCollection): L.LayerGroup | null => {
     if (!layerDef.labelZoom) return null;
     const group = L.layerGroup();
+    // Street labels already placed, per name, to skip near-duplicates
+    // (overlapping or split segments of the same street repeat the text).
+    const placedStreetLabels = new Map<string, Array<[number, number]>>();
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     data.features.forEach((feature: any, index: number) => {
       if (!feature.geometry) return;
-      const centroid = computeCentroid(feature.geometry);
-      if (!centroid) return;
       const props = (feature.properties || {}) as Record<string, unknown>;
       const text = getLabelText(layerDef.id, props, index);
       if (!text) return;
 
-      const rotation = layerDef.id === "calle" ? computeLineAngle(feature.geometry) : 0;
+      let centroid = computeCentroid(feature.geometry);
+      let rotation = 0;
+      if (layerDef.id === "calle") {
+        const placement = computeLineLabelPlacement(feature.geometry);
+        if (placement) {
+          centroid = placement.latlng;
+          rotation = placement.angle;
+        } else {
+          rotation = computeLineAngle(feature.geometry);
+        }
+        if (centroid) {
+          const prev = placedStreetLabels.get(text) ?? [];
+          const tooClose = prev.some(([la, ln]) => {
+            const dy = (la - centroid![0]) * 111320;
+            const dx = (ln - centroid![1]) * 111320 * Math.cos(la * Math.PI / 180);
+            return Math.hypot(dx, dy) < 40;
+          });
+          if (tooClose) return;
+          prev.push(centroid);
+          placedStreetLabels.set(text, prev);
+        }
+      }
+      if (!centroid) return;
 
       // Use translate(-50%,-50%) BEFORE rotate so text centers on the point,
       // then rotates around its own center. transform-origin must be 0 0 since
@@ -1657,6 +1730,17 @@ export default function MapViewer() {
           if (coords && (!rawProps.AREA || Number(rawProps.AREA) === 0)) {
             const area = computePolygonAreaM2(coords as number[][]);
             if (area > 0) displayProps = { ...displayProps, AREA: Math.round(area) };
+          }
+        }
+        if (layerId === "arbol") {
+          const crown = crownMetrics(feature.geometry);
+          if (crown) {
+            displayProps = {
+              ...displayProps,
+              COPA_AREA_M2: Math.round(crown.areaM2),
+              // Por encima de ~700 m² el polígono es una arboleda, no una copa suelta.
+              ...(crown.areaM2 <= 700 ? { COPA_DIAMETRO_M: Math.round(crown.diametroM * 10) / 10 } : {}),
+            };
           }
         }
 
@@ -2480,6 +2564,162 @@ export default function MapViewer() {
     setSearchPanelOpen(false);
   }, [publicationLevel]);
 
+  // ── Ficha de parcela ampliada + enlace directo (?ncp=) ──────────────────
+
+  useEffect(() => {
+    const sf = selectedFeature;
+    const isParcel = Boolean(sf && /^parcela/i.test(sf.layerLabel) && sf.props?.NCP != null);
+    if (!sf || !isParcel) {
+      setParcelInsight(null);
+      setParcelInsightLoading(false);
+      if (!initialParcelParamRef.current) writeParcelParam(null);
+      return;
+    }
+    let cancelled = false;
+    const ncp = String(sf.props.NCP);
+    writeParcelParam(ncp);
+    setParcelInsight(null);
+    setParcelInsightLoading(true);
+    (async () => {
+      const [zonas, inund] = await Promise.all([
+        fetchAndCacheLayer("zonas"),
+        fetchAndCacheLayer("parcela_inundacion_cota10"),
+      ]);
+      const zonaName = zonas && sf.centroid ? resolveZonaNameAtPoint(zonas, sf.centroid[0], sf.centroid[1]) : null;
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      const inundRec = (inund?.features.find((f: any) => String(f?.properties?.NCP) === ncp)?.properties ?? null) as Record<string, unknown> | null;
+      if (cancelled) return;
+      setParcelInsight(buildParcelInsight(sf.props, zonaName, inundRec));
+      setParcelInsightLoading(false);
+    })().catch(() => { if (!cancelled) setParcelInsightLoading(false); });
+    return () => { cancelled = true; };
+  }, [selectedFeature, fetchAndCacheLayer]);
+
+  // Al abrir el visor con ?ncp=..., buscar y mostrar esa parcela.
+  useEffect(() => {
+    if (!mapReady) return;
+    const ncp = initialParcelParamRef.current;
+    if (!ncp) return;
+    let cancelled = false;
+    (async () => {
+      const data = await fetchAndCacheLayer("parcela");
+      initialParcelParamRef.current = null;
+      if (cancelled || !data) return;
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      const found = data.features.find((f: any) => String(f?.properties?.NCP) === ncp);
+      if (found) handleFeatureFound({ ...found, properties: { ...(found.properties || {}) } });
+    })();
+    return () => { cancelled = true; };
+  }, [mapReady, fetchAndCacheLayer, handleFeatureFound]);
+
+  // ── Explorar: parcelas pintadas por indicador ───────────────────────────
+
+  useEffect(() => {
+    const map = leafletMapRef.current;
+    if (exploreLayerRef.current && map) {
+      map.removeLayer(exploreLayerRef.current);
+      exploreLayerRef.current = null;
+    }
+    if (!map || !mapReady || !exploreIndicator) {
+      setExploreLegend(null);
+      return;
+    }
+    let cancelled = false;
+    setExploreLegend({ legend: [], loading: true });
+    (async () => {
+      const [parcels, zonas, inund] = await Promise.all([
+        fetchAndCacheLayer("parcela"),
+        fetchAndCacheLayer("zonas"),
+        fetchAndCacheLayer("parcela_inundacion_cota10"),
+      ]);
+      if (cancelled) return;
+      if (!parcels) {
+        setExploreLegend({ legend: [], loading: false, note: "No se pudieron cargar las parcelas." });
+        return;
+      }
+      if (!exploreZonaCacheRef.current || exploreZonaCacheRef.current.length !== parcels.features.length) {
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        exploreZonaCacheRef.current = parcels.features.map((f: any) => {
+          const c = computeCentroid(f.geometry);
+          return c && zonas ? resolveZonaNameAtPoint(zonas, c[1], c[0]) : null;
+        });
+      }
+      const zonaArr = exploreZonaCacheRef.current ?? [];
+      const inundMap = new Map<string, Record<string, unknown>>();
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      inund?.features.forEach((f: any) => {
+        if (f?.properties?.NCP != null) inundMap.set(String(f.properties.NCP), f.properties);
+      });
+      const res = computeExplore(
+        exploreIndicator, parcels, (i) => zonaArr[i] ?? null, inundMap,
+        (z) => ZONA_COLORS[z] || ZONA_COLORS[""],
+      );
+      const features = parcels.features
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        .map((f: any, i: number) => (res.colorByIndex[i]
+          ? { type: "Feature", geometry: f.geometry, properties: { __c: res.colorByIndex[i] } }
+          : null))
+        .filter(Boolean);
+      const renderer = L.canvas();
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      const layer = L.geoJSON({ type: "FeatureCollection", features } as any, {
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        style: (ft: any) => ({
+          renderer,
+          fillColor: ft?.properties?.__c,
+          fillOpacity: 0.6,
+          color: ft?.properties?.__c,
+          weight: 0.4,
+          opacity: 0.8,
+        }),
+        interactive: false,
+      });
+      layer.addTo(map);
+      exploreLayerRef.current = layer;
+      setExploreLegend({ legend: res.legend, note: res.note, loading: false });
+    })().catch(() => {
+      if (!cancelled) setExploreLegend({ legend: [], loading: false, note: "No se pudo calcular el indicador." });
+    });
+    return () => { cancelled = true; };
+  }, [exploreIndicator, mapReady, fetchAndCacheLayer]);
+
+  // ── Cobertura de copas del arbolado (grilla de 100 m) ───────────────────
+
+  useEffect(() => {
+    const map = leafletMapRef.current;
+    if (canopyLayerRef.current && map) {
+      map.removeLayer(canopyLayerRef.current);
+      canopyLayerRef.current = null;
+    }
+    if (!map || !mapReady || !canopyActive) {
+      setCanopyStats(null);
+      return;
+    }
+    let cancelled = false;
+    setCanopyStats({ copas: 0, totalCopasM2: 0, celdas: 0, loading: true });
+    (async () => {
+      const data = await fetchAndCacheLayer("arbol");
+      if (cancelled) return;
+      if (!data) { setCanopyStats(null); return; }
+      const grid = computeCanopyGrid(data, 100);
+      const group = L.layerGroup();
+      const renderer = L.canvas();
+      grid.cells.forEach((c) => {
+        const color = canopyColor(c.coberturaPct);
+        L.rectangle(c.bounds, { renderer, fillColor: color, fillOpacity: 0.55, color, weight: 0.3, opacity: 0.6 })
+          .bindTooltip(
+            `Cobertura de copas: ${c.coberturaPct.toFixed(1)} %<br>${c.copas} polígonos de copa · ${Math.round(c.copasM2).toLocaleString("es-AR")} m²`,
+            { sticky: true },
+          )
+          .addTo(group);
+      });
+      group.addTo(map);
+      canopyLayerRef.current = group;
+      setCanopyStats({ copas: grid.copas, totalCopasM2: grid.totalCopasM2, celdas: grid.cells.length, loading: false });
+    })().catch(() => { if (!cancelled) setCanopyStats(null); });
+    return () => { cancelled = true; };
+  }, [canopyActive, mapReady, fetchAndCacheLayer]);
+
   const handleToggleLayer = useCallback((layerId: string) => {
     const layerDef = LAYERS.find(l => l.id === layerId);
     if (!layerDef) return;
@@ -3077,6 +3317,12 @@ export default function MapViewer() {
           onSelectObrasPreset={handleSelectObrasPreset}
           onToggleObrasYear={handleToggleObrasYear}
           onSelectAllObrasYears={handleSelectAllObrasYears}
+          exploreIndicator={exploreIndicator}
+          onSetExploreIndicator={setExploreIndicator}
+          exploreLegend={exploreLegend}
+          canopyActive={canopyActive}
+          onToggleCanopy={() => setCanopyActive(v => !v)}
+          canopyStats={canopyStats}
           canRunAnalysis={hasPermission(user?.role ?? "invitado", "canRunAnalysis")}
           basePath={BASE_PATH}
         />
@@ -3327,6 +3573,8 @@ export default function MapViewer() {
               layerLabel={selectedFeature.layerLabel}
               onClose={() => setSelectedFeature(null)}
               onPrint={handlePrint}
+              parcelInsight={parcelInsight}
+              parcelInsightLoading={parcelInsightLoading}
             />
           </div>
         )}
