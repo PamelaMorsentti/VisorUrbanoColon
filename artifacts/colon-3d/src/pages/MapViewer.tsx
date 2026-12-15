@@ -2547,7 +2547,17 @@ export default function MapViewer() {
     highlight.addTo(map);
 
     const bounds = getFeatureBounds(feature.geometry);
-    if (bounds) map.flyToBounds(bounds, { padding: [60, 60], maxZoom: 19, duration: 1.2 });
+    if (bounds) {
+      // Con el mapa sin tamaño (pestaña oculta o recién montado) la animación
+      // de Leaflet calcula NaN y lanza un error que cortaba la apertura de la ficha.
+      try {
+        const size = map.getSize();
+        if (size.x > 0 && size.y > 0) map.flyToBounds(bounds, { padding: [60, 60], maxZoom: 19, duration: 1.2 });
+        else map.fitBounds(bounds, { maxZoom: 19, animate: false });
+      } catch {
+        try { map.setView(bounds.getCenter(), 18, { animate: false }); } catch { /* sin vista */ }
+      }
+    }
 
     const props = feature.properties as Record<string, unknown>;
     const coords = feature.geometry?.coordinates?.[0];
@@ -2596,21 +2606,25 @@ export default function MapViewer() {
   }, [selectedFeature, fetchAndCacheLayer]);
 
   // Al abrir el visor con ?ncp=..., buscar y mostrar esa parcela.
+  const restoringParcelRef = useRef(false);
+  const handleFeatureFoundRef = useRef(handleFeatureFound);
+  useEffect(() => { handleFeatureFoundRef.current = handleFeatureFound; }, [handleFeatureFound]);
   useEffect(() => {
     if (!mapReady) return;
     const ncp = initialParcelParamRef.current;
-    if (!ncp) return;
-    let cancelled = false;
+    if (!ncp || restoringParcelRef.current) return;
+    // Se corre una sola vez: si las dependencias cambian mientras baja
+    // Parcela.geojson (p. ej. al resolverse la sesión) no se cancela.
+    restoringParcelRef.current = true;
     (async () => {
       const data = await fetchAndCacheLayer("parcela");
       initialParcelParamRef.current = null;
-      if (cancelled || !data) return;
+      if (!data) return;
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       const found = data.features.find((f: any) => String(f?.properties?.NCP) === ncp);
-      if (found) handleFeatureFound({ ...found, properties: { ...(found.properties || {}) } });
-    })();
-    return () => { cancelled = true; };
-  }, [mapReady, fetchAndCacheLayer, handleFeatureFound]);
+      if (found) handleFeatureFoundRef.current({ ...found, properties: { ...(found.properties || {}) } });
+    })().catch(() => { initialParcelParamRef.current = null; });
+  }, [mapReady, fetchAndCacheLayer]);
 
   // ── Explorar: parcelas pintadas por indicador ───────────────────────────
 
