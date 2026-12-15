@@ -1,10 +1,15 @@
 import { X, MapPin, Info, Printer } from "lucide-react";
+import ParcelSections from "@/components/ParcelSections";
+import type { ParcelInsight } from "@/lib/parcelInsights";
 
 interface FeatureInfoProps {
   feature: Record<string, unknown> | null;
   layerLabel: string;
   onClose: () => void;
   onPrint?: () => void;
+  /** Ficha ampliada de parcela (normativa, potencial, inundación, enlace). */
+  parcelInsight?: ParcelInsight | null;
+  parcelInsightLoading?: boolean;
 }
 
 const FIELD_LABELS: Record<string, string> = {
@@ -40,6 +45,8 @@ const FIELD_LABELS: Record<string, string> = {
   Z: "Altitud (m)",
   COTA: "Cota (m)",
   CURVA_ID: "ID Curva",
+  COPA_AREA_M2: "Superficie de copa / arboleda",
+  COPA_DIAMETRO_M: "Diámetro de copa (equiv.)",
 };
 
 const HIDDEN_PROPS = new Set([
@@ -58,6 +65,8 @@ function formatValue(key: string, val: unknown): string {
     if (key === "LARGO" || key === "FRENTE" || key === "PERIMETRO")
       return `${val.toLocaleString("es-AR", { maximumFractionDigits: 2 })} m`;
     if (key === "COTA" || key === "Z") return `${val.toFixed(3)} m`;
+    if (key === "COPA_AREA_M2") return `${Math.round(val).toLocaleString("es-AR")} m²`;
+    if (key === "COPA_DIAMETRO_M") return `${val.toLocaleString("es-AR", { maximumFractionDigits: 1 })} m`;
     if (Number.isInteger(val)) return val.toLocaleString("es-AR");
     return val.toFixed(2);
   }
@@ -68,7 +77,7 @@ function getLabel(key: string): string {
   return FIELD_LABELS[key.toUpperCase()] || key;
 }
 
-export default function FeatureInfo({ feature, layerLabel, onClose, onPrint }: FeatureInfoProps) {
+export default function FeatureInfo({ feature, layerLabel, onClose, onPrint, parcelInsight, parcelInsightLoading }: FeatureInfoProps) {
   if (!feature) return null;
 
   const entries = Object.entries(feature).filter(
@@ -114,7 +123,13 @@ export default function FeatureInfo({ feature, layerLabel, onClose, onPrint }: F
         </div>
       </div>
 
-      <div className="max-h-72 overflow-y-auto">
+      <div className="max-h-[60vh] overflow-y-auto">
+        {(parcelInsight || parcelInsightLoading) && (
+          <ParcelSections insight={parcelInsight ?? null} loading={Boolean(parcelInsightLoading)} />
+        )}
+        {(parcelInsight || parcelInsightLoading) && hasProps && (
+          <div className="px-4 pt-2 pb-1 text-[11px] font-semibold text-foreground">Datos básicos</div>
+        )}
         {hasProps ? (
           <div className="divide-y divide-border/50">
             {entries.map(([key, val]) => (

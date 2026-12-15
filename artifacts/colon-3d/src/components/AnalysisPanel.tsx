@@ -1,5 +1,6 @@
 import { useState, useCallback } from "react";
-import { X, BarChart2, PieChart, TrendingUp, Map, FileSpreadsheet, ChevronRight, Loader2, Download } from "lucide-react";
+import { X, BarChart2, PieChart, TrendingUp, Map, FileSpreadsheet, ChevronRight, Loader2, Download, Compass, Trees } from "lucide-react";
+import { EXPLORE_INDICATORS, CANOPY_LEGEND, type ExploreIndicator, type LegendItem } from "@/lib/parcelInsights";
 
 interface AnalysisPanelProps {
   onClose: () => void;
@@ -19,6 +20,12 @@ interface AnalysisPanelProps {
   onSelectAllObrasYears: () => void;
   canRunAnalysis: boolean;
   basePath: string;
+  exploreIndicator?: ExploreIndicator | null;
+  onSetExploreIndicator?: (indicator: ExploreIndicator | null) => void;
+  exploreLegend?: { legend: LegendItem[]; note?: string; loading: boolean } | null;
+  canopyActive?: boolean;
+  onToggleCanopy?: () => void;
+  canopyStats?: { copas: number; totalCopasM2: number; celdas: number; loading: boolean } | null;
 }
 
 type AnalysisType = "densidad" | "obrasHeat" | "zonas" | "superficie" | "pendiente" | null;
@@ -58,6 +65,12 @@ export default function AnalysisPanel({
   onSelectAllObrasYears,
   canRunAnalysis,
   basePath,
+  exploreIndicator = null,
+  onSetExploreIndicator,
+  exploreLegend = null,
+  canopyActive = false,
+  onToggleCanopy,
+  canopyStats = null,
 }: AnalysisPanelProps) {
   const [active, setActive] = useState<AnalysisType>(null);
   const [loading, setLoading] = useState(false);
@@ -150,6 +163,73 @@ export default function AnalysisPanel({
       </div>
 
       <div className="flex-1 overflow-y-auto px-4 py-4 space-y-3">
+
+        {/* Explorar parcelas por indicador (al estilo de Ciudad 3D) */}
+        {onSetExploreIndicator && (
+          <AnalysisCard
+            icon={<Compass size={14} className="text-amber-300" />}
+            title="Explorar Parcelas"
+            desc="Pintar parcelas por zona, FOT, m² edificables o inundación"
+            active={Boolean(exploreIndicator)}
+            onClick={() => onSetExploreIndicator(exploreIndicator ? null : "zona")}
+            badge={exploreIndicator ? "Activo" : undefined}
+            badgeColor="text-amber-300"
+          >
+            {exploreIndicator && (
+              <div className="mt-2 space-y-2">
+                <div className="grid grid-cols-2 gap-1">
+                  {EXPLORE_INDICATORS.map(ind => (
+                    <MiniButton
+                      key={ind.id}
+                      label={ind.label}
+                      active={exploreIndicator === ind.id}
+                      onClick={() => onSetExploreIndicator(ind.id)}
+                    />
+                  ))}
+                </div>
+                <div className="text-[10px] text-muted-foreground">
+                  {EXPLORE_INDICATORS.find(i => i.id === exploreIndicator)?.desc}
+                </div>
+                {exploreLegend?.loading ? <LoadingSpinner /> : (
+                  <LegendList items={exploreLegend?.legend ?? []} />
+                )}
+                {exploreLegend?.note && (
+                  <p className="text-[9px] text-muted-foreground/70">{exploreLegend.note}</p>
+                )}
+              </div>
+            )}
+          </AnalysisCard>
+        )}
+
+        {/* Cobertura de copas del arbolado */}
+        {onToggleCanopy && (
+          <AnalysisCard
+            icon={<Trees size={14} className="text-green-400" />}
+            title="Cobertura de Arbolado"
+            desc="% de superficie cubierta por copas, en celdas de 100 m"
+            active={canopyActive}
+            onClick={onToggleCanopy}
+            badge={canopyActive ? "Activo" : undefined}
+            badgeColor="text-green-400"
+          >
+            {canopyActive && (
+              <div className="mt-2 space-y-2">
+                {canopyStats?.loading ? <LoadingSpinner /> : canopyStats ? (
+                  <div className="space-y-1">
+                    <StatRow label="Polígonos de copa" value={canopyStats.copas.toLocaleString("es-AR")} />
+                    <StatRow label="Superficie de copas" value={fmtArea(canopyStats.totalCopasM2)} />
+                    <StatRow label="Celdas con arbolado" value={canopyStats.celdas.toLocaleString("es-AR")} />
+                  </div>
+                ) : <p className="text-[10px] text-muted-foreground">No se pudo cargar la capa de arbolado.</p>}
+                <LegendList items={CANOPY_LEGEND} />
+                <p className="text-[9px] text-muted-foreground/70">
+                  Fuente: arbol.shp municipal. Los polígonos van de una copa suelta a arboledas de varias hectáreas. Tocá un árbol de la capa
+                  "Arbolado urbano" para ver su superficie y diámetro de copa.
+                </p>
+              </div>
+            )}
+          </AnalysisCard>
+        )}
 
         {/* Densidad edilicia */}
         <AnalysisCard
@@ -391,6 +471,20 @@ function MiniButton({ label, active, onClick }: { label: string; active: boolean
     >
       {label}
     </button>
+  );
+}
+
+function LegendList({ items }: { items: LegendItem[] }) {
+  if (!items.length) return null;
+  return (
+    <div className="space-y-0.5 max-h-40 overflow-y-auto pr-1">
+      {items.map(it => (
+        <div key={it.label} className="flex items-center gap-2">
+          <span className="inline-block w-3 h-3 rounded-sm flex-shrink-0 border border-white/10" style={{ background: it.color }} />
+          <span className="text-[10px] text-foreground/80 truncate">{it.label}</span>
+        </div>
+      ))}
+    </div>
   );
 }
 
