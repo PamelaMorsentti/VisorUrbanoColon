@@ -279,6 +279,8 @@ export default function Header({
   const [layersMenuOpen, setLayersMenuOpen] = useState(false);
   const [analysisMenuOpen, setAnalysisMenuOpen] = useState(false);
   const [riskMenuOpen, setRiskMenuOpen] = useState(false);
+  // Con un menú desplegado la ayuda emergente se oculta para no taparlo.
+  const anyMenuOpen = navMenuOpen || layersMenuOpen || analysisMenuOpen || riskMenuOpen;
   const [menuTutorialEnabled, setMenuTutorialEnabled] = useState(true);
   const [activeTutorialHintId, setActiveTutorialHintId] = useState<string | null>(null);
   const abortRef = useRef<AbortController | null>(null);
@@ -461,7 +463,7 @@ export default function Header({
 
   return (
     <header
-      className="absolute top-0 left-0 right-0 z-[1000] flex items-center gap-2 px-3 py-2 border-b border-border/50"
+      className="absolute top-0 left-0 right-0 z-[1100] flex items-center gap-2 px-3 py-2 border-b border-border/50"
       style={{ background: "hsl(220 18% 9% / 0.96)", backdropFilter: "blur(8px)", height: "52px" }}
       data-testid="header"
     >
@@ -539,6 +541,7 @@ export default function Header({
             tutorialEnabled={menuTutorialEnabled}
             onDisableTutorial={disableMenuTutorial}
             hintId="nav"
+            suppressed={anyMenuOpen}
             activeHintId={activeTutorialHintId}
             onShowHint={setActiveTutorialHintId}
             onHideHint={() => setActiveTutorialHintId(null)}
@@ -585,6 +588,7 @@ export default function Header({
             tutorialEnabled={menuTutorialEnabled}
             onDisableTutorial={disableMenuTutorial}
             hintId="layers"
+            suppressed={anyMenuOpen}
             activeHintId={activeTutorialHintId}
             onShowHint={setActiveTutorialHintId}
             onHideHint={() => setActiveTutorialHintId(null)}
@@ -638,6 +642,7 @@ export default function Header({
             tutorialEnabled={menuTutorialEnabled}
             onDisableTutorial={disableMenuTutorial}
             hintId="analysis"
+            suppressed={anyMenuOpen}
             activeHintId={activeTutorialHintId}
             onShowHint={setActiveTutorialHintId}
             onHideHint={() => setActiveTutorialHintId(null)}
@@ -831,6 +836,7 @@ export default function Header({
             tutorialEnabled={menuTutorialEnabled}
             onDisableTutorial={disableMenuTutorial}
             hintId="risk"
+            suppressed={anyMenuOpen}
             activeHintId={activeTutorialHintId}
             onShowHint={setActiveTutorialHintId}
             onHideHint={() => setActiveTutorialHintId(null)}
@@ -874,6 +880,7 @@ export default function Header({
           tutorialEnabled={menuTutorialEnabled}
           onDisableTutorial={disableMenuTutorial}
           hintId="access"
+          suppressed={anyMenuOpen}
           activeHintId={activeTutorialHintId}
           onShowHint={setActiveTutorialHintId}
           onHideHint={() => setActiveTutorialHintId(null)}
@@ -899,6 +906,7 @@ function MenuTutorialHint({
   onShowHint,
   onHideHint,
   children,
+  suppressed = false,
 }: {
   title: string;
   description: string;
@@ -909,10 +917,11 @@ function MenuTutorialHint({
   onShowHint: (id: string | null) => void;
   onHideHint: () => void;
   children: ReactNode;
+  suppressed?: boolean;
 }) {
   if (!tutorialEnabled) return <>{children}</>;
 
-  const isOpen = activeHintId === hintId;
+  const isOpen = activeHintId === hintId && !suppressed;
 
   return (
     <div

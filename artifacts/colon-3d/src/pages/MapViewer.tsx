@@ -127,13 +127,20 @@ const EXTERNAL_LAYER_FIT_BOUNDS: Record<string, [[number, number], [number, numb
   ext_ideer_perforaciones_cfi: [[-33.371228, -60.570228], [-30.227321, -57.896521]],
 };
 
+// Ajuste de zonas.geojson sobre la base catastral (dic. 2026): rotación y
+// desplazamiento calculados minimizando la distancia de los límites de las
+// zonas urbanas (Centro, Urbana, Periurbanas, Área protegida norte) a los ejes
+// de calle y límites de parcela/manzana. Mediana de error: de ~12 m a ~4,5 m.
+// La rotación se aplica en metros (ver preprocessZonas).
 const DEFAULT_ZONA_TRANSFORM: ZonaTransform = {
-  rotateDeg: 0,
-  offsetLng: -0.00012,
-  offsetLat: -0.00102,
+  rotateDeg: 0.745,
+  offsetLng: -0.000155,
+  offsetLat: -0.000819,
 };
-const ZONA_TRANSFORM_STORAGE_KEY = "colon.zonasTransform";
-const LEGACY_ZONA_TRANSFORM_STORAGE_KEYS = ["colon.zonasTransform.v2"];
+// Clave nueva: los ajustes guardados con la versión anterior (rotación en
+// grados lon/lat) no deben pisar la corrección por defecto.
+const ZONA_TRANSFORM_STORAGE_KEY = "colon.zonasTransform.v3";
+const LEGACY_ZONA_TRANSFORM_STORAGE_KEYS: string[] = [];
 
 function parseZonaTransform(raw: string | null): ZonaTransform | null {
   if (!raw) return null;
@@ -280,15 +287,19 @@ function preprocessZonas(data: FeatureCollection, transform: ZonaTransform = DEF
   const centerLat = allCoords.length
     ? allCoords.reduce((acc, p) => acc + p[1], 0) / allCoords.length
     : 0;
+  const kLng = Math.cos((centerLat * Math.PI) / 180);
 
   const transformCoords = (coords: unknown): unknown => {
     if (!Array.isArray(coords) || coords.length === 0) return coords;
     if (typeof coords[0] === "number") {
       const x = Number(coords[0]);
       const y = Number(coords[1]);
-      const dx = x - centerLng;
+      // Rotar en metros (no en grados): a la latitud de Colón un grado de
+      // longitud mide ~15 % menos que uno de latitud y la rotación en grados
+      // deformaba levemente las zonas.
+      const dx = (x - centerLng) * kLng;
       const dy = y - centerLat;
-      const rx = dx * c - dy * s + centerLng + offsetLng;
+      const rx = (dx * c - dy * s) / kLng + centerLng + offsetLng;
       const ry = dx * s + dy * c + centerLat + offsetLat;
       const z = (coords as number[])[2];
       return Number.isFinite(z) ? [rx, ry, z] : [rx, ry];
@@ -753,12 +764,20 @@ function getZonaStyle(zonaName: string | null): L.PathOptions {
   return { fillColor: color, fillOpacity: 0.18, color, weight: 2, opacity: 0.9 };
 }
 
-function getManzanaDensityStyle(feature: FeatureCollection, densData: DensidadData, maxCount: number): L.PathOptions {
+// Ocupación del suelo = superficie edificada (PB) / superficie de la manzana.
+// Antes se pintaba la cantidad de edificios: las manzanas rurales, enormes y
+// a veces con la misma NCM repetida, salían al rojo y el casco quedaba oscuro.
+const DENSIDAD_OCUPACION_MAX = 0.6;
+
+function getManzanaDensityStyle(feature: FeatureCollection, densData: DensidadData, _maxCount: number): L.PathOptions {
   const ncm = feature?.properties?.NCM;
   const d = ncm && densData[ncm];
-  const count = d ? d.count : 0;
-  const fillColor = getDensityColor(count, maxCount);
-  return { fillColor, fillOpacity: count > 0 ? 0.85 : 0.3, color: "#3a4255", weight: 0.5, opacity: 0.5 };
+  const g = feature?.geometry;
+  const ring = g?.type === "Polygon" ? g.coordinates?.[0] : g?.type === "MultiPolygon" ? g.coordinates?.[0]?.[0] : null;
+  const areaManzana = ring ? computePolygonAreaM2(ring) : 0;
+  const ocupacion = d && areaManzana > 0 ? Math.min(d.area / areaManzana, 1) : 0;
+  const fillColor = getDensityColor(ocupacion, DENSIDAD_OCUPACION_MAX);
+  return { fillColor, fillOpacity: ocupacion > 0 ? 0.85 : 0.3, color: "#3a4255", weight: 0.5, opacity: 0.5 };
 }
 
 function getPointLayer(layerId: string, latlng: L.LatLng): L.Layer {
@@ -2213,6 +2232,16 @@ export default function MapViewer() {
     const map = leafletMapRef.current;
     if (!map || !mapReady) return;
 
+    // La densidad se pinta sobre las manzanas: si la capa no estaba visible
+    // (o ni siquiera cargada) el análisis quedaba "activo" sin mostrar nada.
+    if (densidadActive && !visibleLayers.manzana) {
+      setVisibleLayers(prev => ({ ...prev, manzana: true }));
+    }
+    const manzDef = LAYERS.find(l => l.id === "manzana");
+    if (densidadActive && manzDef && !layerRefs.current["manzana"] && !loadingRef.current.has("manzana")) {
+      void loadAndAddLayer(manzDef);
+    }
+
     const manzLayer = layerRefs.current["manzana"] as L.GeoJSON | undefined;
     if (!manzLayer || !(manzLayer instanceof L.GeoJSON)) return;
 
@@ -2224,7 +2253,7 @@ export default function MapViewer() {
     } else {
       manzLayer.setStyle(getManzanaStyle(manzanaVisualMode));
     }
-  }, [densidadActive, mapReady, loadDensidadData, manzanaVisualMode]);
+  }, [densidadActive, mapReady, loadDensidadData, manzanaVisualMode, visibleLayers.manzana, loadedSources, loadAndAddLayer]);
 
   // ── Cadastral search result ──────────────────────────────────────────────
 
@@ -3001,6 +3030,13 @@ export default function MapViewer() {
     setAdminDataPanelOpen(true);
   }, []);
 
+  // El menú del administrador pide abrir el panel de datos (ver AuthGate).
+  useEffect(() => {
+    const onOpen = () => handleOpenAdminDataPanel();
+    window.addEventListener("colon3d:open-admin-data-panel", onOpen);
+    return () => window.removeEventListener("colon3d:open-admin-data-panel", onOpen);
+  }, [handleOpenAdminDataPanel]);
+
   const handleToggleDensidadFromHeader = useCallback(() => {
     setLayersPanelOpen(false);
     setSearchPanelOpen(false);
@@ -3400,24 +3436,6 @@ export default function MapViewer() {
               onChangeCotaInput={setFloodSimulationCotaInput}
               onApply={() => { void handleApplyFloodSimulation(); }}
             />
-          </div>
-        )}
-
-        {isAdmin && !authMenuOpen && (
-          <div className="pointer-events-auto">
-            <button
-              type="button"
-              onClick={handleOpenAdminDataPanel}
-              className="w-full px-3 py-2 rounded-lg border border-primary/35 bg-primary/10 text-primary text-xs font-semibold hover:bg-primary/20 transition-colors"
-            >
-              Panel admin de datos
-            </button>
-            <Link
-              href="/admin/obras-manual"
-              className="mt-2 inline-flex w-full items-center justify-center px-3 py-2 rounded-lg border border-cyan-500/35 bg-cyan-500/10 text-cyan-300 text-xs font-semibold hover:bg-cyan-500/20 transition-colors"
-            >
-              Carga manual de obras
-            </Link>
           </div>
         )}
 
