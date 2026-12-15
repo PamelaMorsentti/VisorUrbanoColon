@@ -452,6 +452,12 @@ export interface ExternalLayerDef {
   group: string;
   /** Color swatches shown inline in LayersPanel when the layer is active */
   legend?: Array<{ color: string; label: string }>;
+  /**
+   * SLD enviado como SLD_BODY en GetMap (GeoServer) para dibujar la capa con
+   * el color de su leyenda. Sin esto se usa el estilo del servidor, que en
+   * varias capas IDEER es gris oscuro y no se ve sobre el mapa base oscuro.
+   */
+  sld?: string;
   /** True for WMS layers that support GetFeatureInfo queries on map click */
   supportsGetFeatureInfo?: boolean;
   /** Last known health status from the periodic health check */
@@ -476,6 +482,39 @@ export const EXTERNAL_LAYER_GROUPS = [
 const IDEER_OWS = "https://geoservicios.entrerios.gov.ar/geoserver/ows";
 const IDEER_ATTR = '&copy; <a href="https://geoservicios.entrerios.gov.ar" target="_blank">IDE Entre Ríos</a>';
 
+type SldKind = "line" | "point" | "polygon";
+
+const SLD_HEAD = '<StyledLayerDescriptor version="1.0.0" xmlns="http://www.opengis.net/sld" xmlns:ogc="http://www.opengis.net/ogc">';
+
+function css(name: string, value: string | number): string {
+  return `<CssParameter name="${name}">${value}</CssParameter>`;
+}
+
+/** SLD de un solo símbolo (línea, punto o polígono) con halo oscuro para contraste. */
+export function buildSimpleSld(layerName: string, kind: SldKind, color: string, opts: { width?: number; size?: number; fillOpacity?: number; dash?: string; label?: string } = {}): string {
+  const width = opts.width ?? 2;
+  let symbolizers = "";
+  if (kind === "line") {
+    symbolizers =
+      `<LineSymbolizer><Stroke>${css("stroke", "#111827")}${css("stroke-width", width + 2)}${css("stroke-opacity", 0.55)}</Stroke></LineSymbolizer>` +
+      `<LineSymbolizer><Stroke>${css("stroke", color)}${css("stroke-width", width)}${opts.dash ? css("stroke-dasharray", opts.dash) : ""}</Stroke></LineSymbolizer>`;
+  } else if (kind === "point") {
+    symbolizers =
+      `<PointSymbolizer><Graphic><Mark><WellKnownName>circle</WellKnownName><Fill>${css("fill", color)}</Fill>` +
+      `<Stroke>${css("stroke", "#111827")}${css("stroke-width", 1.2)}</Stroke></Mark><Size>${opts.size ?? 9}</Size></Graphic></PointSymbolizer>`;
+  } else {
+    symbolizers =
+      `<PolygonSymbolizer><Fill>${css("fill", color)}${css("fill-opacity", opts.fillOpacity ?? 0.25)}</Fill>` +
+      `<Stroke>${css("stroke", color)}${css("stroke-width", width)}${opts.dash ? css("stroke-dasharray", opts.dash) : ""}</Stroke></PolygonSymbolizer>`;
+  }
+  const label = opts.label
+    ? `<TextSymbolizer><Label><ogc:PropertyName>${opts.label}</ogc:PropertyName></Label>` +
+      `<Font>${css("font-family", "SansSerif")}${css("font-size", 10)}</Font>` +
+      `<Halo><Radius>1.5</Radius><Fill>${css("fill", "#111827")}</Fill></Halo><Fill>${css("fill", color)}</Fill></TextSymbolizer>`
+    : "";
+  return `${SLD_HEAD}<NamedLayer><Name>${layerName}</Name><UserStyle><FeatureTypeStyle><Rule>${symbolizers}${label}</Rule></FeatureTypeStyle></UserStyle></NamedLayer></StyledLayerDescriptor>`;
+}
+
 function ideerLayer(
   id: string,
   layer: string,
@@ -485,8 +524,11 @@ function ideerLayer(
   color: string,
   legendLabel: string,
   opacity = 0.85,
+  style?: { kind: SldKind; width?: number; size?: number; fillOpacity?: number; dash?: string; label?: string } | null,
+  legend?: Array<{ color: string; label: string }>,
 ): ExternalLayerDef {
   return {
+    sld: style ? buildSimpleSld(`geonode:${layer}`, style.kind, color, style) : undefined,
     id,
     label,
     description,
@@ -500,7 +542,7 @@ function ideerLayer(
     opacity,
     group,
     supportsGetFeatureInfo: true,
-    legend: [{ color, label: legendLabel }],
+    legend: legend ?? [{ color, label: legendLabel }],
   };
 }
 
@@ -508,29 +550,43 @@ const G_INFRA = "Infraestructura y redes — IDE Entre Ríos";
 const G_CENSO = "Censo y hábitat — IDE Entre Ríos";
 
 const IDEER_INFRA_LAYERS: ExternalLayerDef[] = [
-  ideerLayer("ext_ideer_media_tension", "entreriosmediatensionlineas", "IDEER — Líneas de media tensión", "Red eléctrica de media tensión de Entre Ríos", G_INFRA, "#facc15", "Línea MT", 0.95),
-  ideerLayer("ext_ideer_calles", "vias_de_circulacion_30", "IDEER — Ejes de calle", "Vías de circulación (objeto IDERA 030202)", G_INFRA, "#e5e7eb", "Eje de calle"),
-  ideerLayer("ext_ideer_red_vial", "red_vial", "IDEER — Red vial", "Red vial provincial (objeto IDERA 030201)", G_INFRA, "#f97316", "Red vial"),
-  ideerLayer("ext_ideer_alcantarillas", "alcantarillas", "IDEER — Alcantarillas", "Alcantarillas relevadas (DPV Entre Ríos)", G_INFRA, "#0ea5e9", "Alcantarilla"),
-  ideerLayer("ext_ideer_puentes", "puentes", "IDEER — Puentes", "Puentes de la red vial", G_INFRA, "#a855f7", "Puente"),
-  ideerLayer("ext_ideer_obras_viales", "obras_construcciones_viales", "IDEER — Obras viales", "Obras y construcciones viales", G_INFRA, "#ef4444", "Obra vial"),
-  ideerLayer("ext_ideer_red_hidro", "red_hidro_2026", "IDEER — Red hidrográfica 2026", "Cursos de agua — red hidrográfica provincial", G_INFRA, "#3b82f6", "Curso de agua"),
-  ideerLayer("ext_ideer_curvas_nivel", "curvas_nivel", "IDEER — Curvas de nivel", "Curvas de nivel (objeto IDERA 050101)", G_INFRA, "#a16207", "Curva de nivel", 0.7),
-  ideerLayer("ext_ideer_pluviometros", "pluviometroser", "IDEER — Pluviómetros", "Red de pluviómetros de Entre Ríos", G_INFRA, "#06b6d4", "Pluviómetro"),
+  ideerLayer("ext_ideer_media_tension", "entreriosmediatensionlineas", "IDEER — Líneas de media tensión", "Red eléctrica de media tensión de Entre Ríos", G_INFRA, "#facc15", "Línea MT", 0.95, { kind: "line", width: 2.5 }),
+  ideerLayer("ext_ideer_calles", "vias_de_circulacion_30", "IDEER — Ejes de calle", "Vías de circulación (objeto IDERA 030202)", G_INFRA, "#e5e7eb", "Eje de calle", 0.85, { kind: "line", width: 1.2 }),
+  // La capa "red_vial" no existe en el GeoServer (daba error); la publicada es "er_red_vial",
+  // con estilo temático propio por jerarquía, que se respeta.
+  ideerLayer("ext_ideer_red_vial", "er_red_vial", "IDEER — Red vial", "Red vial provincial por jerarquía (objeto IDERA 030201)", G_INFRA, "#e29024", "Red vial", 0.9, null, [
+    { color: "#e29024", label: "Primaria" },
+    { color: "#8d5a99", label: "Secundaria" },
+    { color: "#8d5a99", label: "Terciaria (línea fina)" },
+  ]),
+  ideerLayer("ext_ideer_alcantarillas", "alcantarillas", "IDEER — Alcantarillas", "Alcantarillas relevadas (DPV Entre Ríos)", G_INFRA, "#0ea5e9", "Alcantarilla", 0.9, { kind: "point", size: 8 }),
+  ideerLayer("ext_ideer_puentes", "puentes", "IDEER — Puentes", "Puentes de la red vial", G_INFRA, "#a855f7", "Puente", 0.9, { kind: "point", size: 10 }),
+  ideerLayer("ext_ideer_obras_viales", "obras_construcciones_viales", "IDEER — Obras viales", "Obras y construcciones viales", G_INFRA, "#ef4444", "Obra vial", 0.9, { kind: "line", width: 2.5 }),
+  ideerLayer("ext_ideer_red_hidro", "red_hidro_2026", "IDEER — Red hidrográfica 2026", "Cursos de agua — red hidrográfica provincial", G_INFRA, "#3b82f6", "Curso de agua", 0.9, { kind: "line", width: 1.8 }),
+  ideerLayer("ext_ideer_curvas_nivel", "curvas_nivel", "IDEER — Curvas de nivel", "Curvas de nivel (objeto IDERA 050101)", G_INFRA, "#f59e0b", "Curva de nivel", 0.75, { kind: "line", width: 1 }),
+  ideerLayer("ext_ideer_pluviometros", "pluviometroser", "IDEER — Pluviómetros", "Red de pluviómetros de Entre Ríos", G_INFRA, "#06b6d4", "Pluviómetro", 0.95, { kind: "point", size: 10 }),
 ];
 
 const IDEER_CENSO_LAYERS: ExternalLayerDef[] = [
-  ideerLayer("ext_ideer_radios_nbi", "radios_censales_nbi", "IDEER — Radios censales NBI", "Radios censales con indicador de NBI", G_CENSO, "#f43f5e", "Radio censal (NBI)", 0.6),
-  ideerLayer("ext_ideer_renabap", "renabap_er_dic_2024", "IDEER — Barrios populares RENABAP (dic. 2024)", "Registro Nacional de Barrios Populares — Entre Ríos", G_CENSO, "#fb923c", "Barrio popular", 0.7),
-  ideerLayer("ext_ideer_hitos", "hitos_escuelas_policias_varios", "IDEER — Escuelas, policía y otros hitos", "Equipamiento: escuelas, comisarías y hitos varios", G_CENSO, "#22c55e", "Equipamiento"),
+  ideerLayer("ext_ideer_radios_nbi", "radios_censales_nbi", "IDEER — Radios censales NBI", "Radios censales con indicador de NBI", G_CENSO, "#f43f5e", "Radio censal (NBI)", 0.85, { kind: "polygon", width: 1.5, fillOpacity: 0, dash: "6 4", label: "cod_indec" }),
+  ideerLayer("ext_ideer_renabap", "renabap_er_dic_2024", "IDEER — Barrios populares RENABAP (dic. 2024)", "Registro Nacional de Barrios Populares — Entre Ríos", G_CENSO, "#fb923c", "Barrio popular", 0.85, { kind: "polygon", width: 1.8, fillOpacity: 0.3 }),
+  // Estilo temático del servidor (íconos por tipo de equipamiento): se respeta.
+  ideerLayer("ext_ideer_hitos", "hitos_escuelas_policias_varios", "IDEER — Escuelas, policía y otros hitos", "Equipamiento: escuelas, comisarías y hitos varios", G_CENSO, "#22c55e", "Equipamiento", 0.95, null, [
+    { color: "#4A90E2", label: "Policía / Escuela" },
+    { color: "#417505", label: "Hospital" },
+    { color: "#8B572A", label: "Cementerio" },
+    { color: "#F8E71C", label: "Iglesia" },
+    { color: "#B8E986", label: "Plaza" },
+    { color: "#9ca3af", label: "Terminal / Otro (ícono)" },
+  ]),
 ];
 
 export const EXTERNAL_LAYERS: ExternalLayerDef[] = [
   // ── Imágenes base ──────────────────────────────────────────────────────
   {
     id: "ext_ign_satelital",
-    label: "IGN — Mosaico satelital",
-    description: "Imágenes aéreas/satelitales oficiales de Argentina (IGN/ArgenMap)",
+    label: "IGN — Argenmap (mapa base)",
+    description: "Mapa base oficial de Argentina (IGN/Argenmap). Nota: no es imagen satelital.",
     type: "tms",
     url: "https://wms.ign.gob.ar/geoserver/gwc/service/tms/1.0.0/capabaseargenmap@EPSG%3A3857@png/{z}/{-y}/{x}.png",
     attribution: '&copy; <a href="https://www.ign.gob.ar" target="_blank">IGN Argentina</a>',
@@ -574,24 +630,16 @@ export const EXTERNAL_LAYERS: ExternalLayerDef[] = [
   // ── Referencia cartográfica ────────────────────────────────────────────
   {
     id: "ext_ign_topo",
-    label: "IGN — Carta topográfica",
-    description: "Carta topográfica vectorial 1:100.000 del IGN Argentina",
-    type: "wms",
-    url: "https://wms.ign.gob.ar/geoserver/ows",
-    wmsLayers: "capabasewms",
-    wmsFormat: "image/png",
-    wmsTransparent: true,
+    label: "IGN — Mapa topográfico (Argenmap)",
+    description: "Mapa base topográfico del IGN (Argenmap). La capa WMS anterior \"capabasewms\" ya no existe en el servidor del IGN.",
+    type: "tms",
+    url: "https://wms.ign.gob.ar/geoserver/gwc/service/tms/1.0.0/mapabase_topo@EPSG%3A3857@png/{z}/{x}/{-y}.png",
     attribution: '&copy; <a href="https://www.ign.gob.ar" target="_blank">IGN Argentina</a>',
     color: "#60a5fa",
-    opacity: 0.85,
+    opacity: 0.9,
+    maxZoom: 18,
     group: "Referencia cartográfica",
-    supportsGetFeatureInfo: true,
-    legend: [
-      { color: "#a8c8a0", label: "Cobertura vegetal" },
-      { color: "#d4c080", label: "Zonas áridas" },
-      { color: "#8080c8", label: "Hidrografía" },
-      { color: "#e0e0e0", label: "Zonas urbanas" },
-    ],
+    // Mapa base: sin leyenda discreta
   },
   // ── Ambiente y territorio ──────────────────────────────────────────────
   {
@@ -614,6 +662,8 @@ export const EXTERNAL_LAYERS: ExternalLayerDef[] = [
       { color: "#808000", label: "Vertisoles (arcillosos)" },
       { color: "#4682B4", label: "Áreas inundables" },
     ],
+    // 15/12/2026: el servidor (INTA) no respondió a GetMap/GetCapabilities.
+    healthStatus: "down",
   },
   {
     id: "ext_segemar_geo",
@@ -636,6 +686,8 @@ export const EXTERNAL_LAYERS: ExternalLayerDef[] = [
       { color: "#FF3333", label: "Rocas ígneas" },
       { color: "#99CCFF", label: "Depósitos cuaternarios" },
     ],
+    // 15/12/2026: el servidor (SEGEMAR) no respondió a GetMap/GetCapabilities.
+    healthStatus: "down",
   },
   {
     id: "ext_apn_anp",
@@ -657,6 +709,8 @@ export const EXTERNAL_LAYERS: ExternalLayerDef[] = [
       { color: "#80cc80", label: "Monumento Natural" },
       { color: "#b3e6b3", label: "Reserva Natural Estricta" },
     ],
+    // 15/12/2026: el servidor (Ambiente) no respondió a GetMap/GetCapabilities.
+    healthStatus: "down",
   },
   // ── Riesgo e incendios ────────────────────────────────────────────────
   {
@@ -783,6 +837,8 @@ export const EXTERNAL_LAYERS: ExternalLayerDef[] = [
       { color: "#0096A0", label: "Humedal herbáceo" },
       { color: "#F0F0F0", label: "Nieve / hielo" },
     ],
+    // 15/12/2026: el servidor (Terrascope) no respondió a GetMap/GetCapabilities.
+    healthStatus: "down",
   },
   {
     id: "ext_jrc_surface_water",
@@ -810,6 +866,7 @@ export const EXTERNAL_LAYERS: ExternalLayerDef[] = [
     type: "wms",
     url: "https://geoservicios.entrerios.gov.ar/geoserver/ows",
     wmsLayers: "geonode:registro_de_corufa",
+    sld: buildSimpleSld("geonode:registro_de_corufa", "point", "#38bdf8", { size: 9 }),
     wmsFormat: "image/png",
     wmsTransparent: true,
     attribution: '&copy; <a href="https://geoservicios.entrerios.gov.ar" target="_blank">IDE Entre Ríos</a> · CORUFA',
@@ -826,6 +883,7 @@ export const EXTERNAL_LAYERS: ExternalLayerDef[] = [
     type: "wms",
     url: "https://geoservicios.entrerios.gov.ar/geoserver/ows",
     wmsLayers: "geonode:registro_de_perforistas",
+    sld: buildSimpleSld("geonode:registro_de_perforistas", "point", "#f97316", { size: 9 }),
     wmsFormat: "image/png",
     wmsTransparent: true,
     attribution: '&copy; <a href="https://geoservicios.entrerios.gov.ar" target="_blank">IDE Entre Ríos</a> · CORUFA',
@@ -842,6 +900,7 @@ export const EXTERNAL_LAYERS: ExternalLayerDef[] = [
     type: "wms",
     url: "https://geoservicios.entrerios.gov.ar/geoserver/ows",
     wmsLayers: "geonode:registro_de_laboratorios",
+    sld: buildSimpleSld("geonode:registro_de_laboratorios", "point", "#ef4444", { size: 9 }),
     wmsFormat: "image/png",
     wmsTransparent: true,
     attribution: '&copy; <a href="https://geoservicios.entrerios.gov.ar" target="_blank">IDE Entre Ríos</a> · CORUFA',
@@ -858,6 +917,7 @@ export const EXTERNAL_LAYERS: ExternalLayerDef[] = [
     type: "wms",
     url: "https://geoservicios.entrerios.gov.ar/geoserver/ows",
     wmsLayers: "geonode:cfi___santi___bianchi",
+    sld: buildSimpleSld("geonode:cfi___santi___bianchi", "point", "#22c55e", { size: 9 }),
     wmsFormat: "image/png",
     wmsTransparent: true,
     attribution: '&copy; <a href="https://geoservicios.entrerios.gov.ar" target="_blank">IDE Entre Ríos</a> · CFI',

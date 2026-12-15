@@ -260,7 +260,7 @@ export default function LayersPanel({ visibleLayers, onToggleLayer, isOpen, onCl
                                     layer.healthStatus === "degraded" ? "#eab308" :
                                     "#ef4444",
                                 }}
-                                title={`Estado del servicio: ${layer.healthStatus}`}
+                                title={layer.healthStatus === "down" ? "El servicio externo no está respondiendo" : `Estado del servicio: ${layer.healthStatus}`}
                               />
                             )}
                             <span className="opacity-0 group-hover:opacity-100 transition-opacity">

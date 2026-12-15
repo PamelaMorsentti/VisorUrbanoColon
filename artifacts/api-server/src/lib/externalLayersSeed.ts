@@ -382,7 +382,7 @@ export const externalLayerSeed: InsertLayerCatalog[] = [
     group: "Infraestructura y redes — IDE Entre Ríos",
     layerType: "wms",
     sourceUrl: "https://geoservicios.entrerios.gov.ar/geoserver/ows",
-    sourceLayerName: "geonode:red_vial",
+    sourceLayerName: "geonode:er_red_vial",
     attribution:
       '&copy; <a href="https://geoservicios.entrerios.gov.ar" target="_blank">IDE Entre Ríos</a>',
     isExternal: true,

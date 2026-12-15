@@ -9,6 +9,7 @@ type FeatureCollection = { features: Array<{ geometry: any; properties?: Record<
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Geometry = any;
 import { ZONA_NORMAS, type ZonaNormas } from "@/lib/zonaData";
+import { frontageWeights, type Frontage } from "@/lib/zoneFrontage";
 
 // ─── Normativa por zona ────────────────────────────────────────────────────────
 
@@ -76,29 +77,80 @@ export function writeParcelParam(ncp: string | null): void {
 
 // ─── Ficha de parcela ──────────────────────────────────────────────────────────
 
+export interface IndicadorPonderado {
+  categoria: string;
+  fos: number | null;
+  fot: number | null;
+}
+
 export interface ParcelInsight {
   ncp: string | null;
+  /** Zona donde cae el centro de la parcela. */
   zona: ZonaResumen | null;
+  /** Zonas que rigen por sus frentes (puede incluir Centro por calle límite). */
+  zonasAplicables: ZonaResumen[];
+  /** Frentes detectados sobre ejes de calle, con la zona de cada uno. */
+  frentes: Frontage[];
+  /** Indicadores ponderados por longitud de frente si hay más de una zona. */
+  ponderado: IndicadorPonderado[] | null;
   areaM2: number | null;
-  /** m² edificables maximos = superficie x FOT maximo de la zona */
+  /** FOT de aplicación más alto (ponderado si corresponde). */
+  fotAplicacion: number | null;
+  /** m² edificables máximos = superficie x FOT de aplicación */
   potencialM2: number | null;
   inundacion: { afectacion: string; ratio: number | null } | null;
+}
+
+function catCoef(z: ZonaResumen, categoria: string, campo: "fot" | "fos"): number | null {
+  const c = z.categorias.find(x => (x.categoria ?? "") === categoria);
+  const v = parseCoef(c?.[campo]);
+  if (v != null) return v;
+  return campo === "fot" ? z.fotMax : z.fosMax;
+}
+
+/** Promedio ponderado por longitud de frente (Ord. 130 t.o., lotes en esquina / pasantes). */
+export function weightedIndicators(weights: Map<string, number>): { ponderado: IndicadorPonderado[] | null; fotAplicacion: number | null; zonas: ZonaResumen[] } {
+  const zonas = Array.from(weights.keys()).map(z => getZonaResumen(z)).filter((z): z is ZonaResumen => z != null);
+  if (!zonas.length) return { ponderado: null, fotAplicacion: null, zonas };
+  if (zonas.length === 1) return { ponderado: null, fotAplicacion: zonas[0].fotMax, zonas };
+  const total = Array.from(weights.values()).reduce((a, b) => a + b, 0) || 1;
+  const cats = Array.from(new Set(zonas.flatMap(z => z.categorias.map(c => c.categoria ?? "")))).filter(Boolean).sort();
+  const pond = (cat: string | null, campo: "fot" | "fos") => {
+    let acc = 0, wsum = 0;
+    for (const z of zonas) {
+      const v = cat ? catCoef(z, cat, campo) : (campo === "fot" ? z.fotMax : z.fosMax);
+      if (v == null) continue;
+      const w = weights.get(z.zona) ?? 0;
+      acc += v * w; wsum += w;
+    }
+    return wsum > 0 ? acc / wsum : null;
+  };
+  void total;
+  const ponderado = (cats.length ? cats : [""]).map(cat => ({ categoria: cat || "—", fos: pond(cat || null, "fos"), fot: pond(cat || null, "fot") }));
+  const fots = ponderado.map(p => p.fot).filter((n): n is number => n != null);
+  return { ponderado, fotAplicacion: fots.length ? Math.max(...fots) : null, zonas };
 }
 
 export function buildParcelInsight(
   props: Record<string, unknown>,
   zonaName: string | null,
   inundacion: Record<string, unknown> | null,
+  frentes: Frontage[] = [],
 ): ParcelInsight {
   const areaRaw = Number(props.AREA);
   const areaM2 = Number.isFinite(areaRaw) && areaRaw > 0 ? areaRaw : null;
   const zona = getZonaResumen(zonaName);
-  const potencialM2 = areaM2 != null && zona?.fotMax != null ? areaM2 * zona.fotMax : null;
+  const { ponderado, fotAplicacion, zonas } = weightedIndicators(frontageWeights(frentes, zonaName));
+  const potencialM2 = areaM2 != null && fotAplicacion != null ? areaM2 * fotAplicacion : null;
   const ratioRaw = inundacion ? Number(inundacion.inund_ratio) : NaN;
   return {
     ncp: props.NCP != null ? String(props.NCP) : null,
     zona,
+    zonasAplicables: zonas.length ? zonas : zona ? [zona] : [],
+    frentes,
+    ponderado,
     areaM2,
+    fotAplicacion,
     potencialM2,
     inundacion: inundacion
       ? {
@@ -161,10 +213,22 @@ export interface ExploreResult {
   note?: string;
 }
 
+/** Zona(s) de aplicación de una parcela para Explorar. */
+export interface ParcelZoning {
+  /** Zona única, o null si no cae en ninguna. */
+  zona: string | null;
+  /** True si los frentes están en zonas distintas (esquina/pasante ponderada). */
+  mixta: boolean;
+  etiqueta: string | null;
+  fotAplicacion: number | null;
+}
+
+export const MIXED_ZONE_COLOR = "#c084fc";
+
 export function computeExplore(
   indicator: ExploreIndicator,
   parcels: FeatureCollection,
-  zonaOf: (index: number) => string | null,
+  zoningOf: (index: number) => ParcelZoning,
   inundacionByNcp: Map<string, Record<string, unknown>>,
   zonaColor: (zona: string) => string,
 ): ExploreResult {
@@ -176,16 +240,21 @@ export function computeExplore(
 
   if (indicator === "zona") {
     const seen = new Map<string, string>();
+    let mixtas = 0;
     const colorByIndex = feats.map((_: unknown, i: number) => {
-      const z = zonaOf(i);
-      if (!z) return null;
-      const c = zonaColor(z);
-      seen.set(z, c);
+      const z = zoningOf(i);
+      if (z.mixta) { mixtas++; return MIXED_ZONE_COLOR; }
+      if (!z.zona) return null;
+      const c = zonaColor(z.zona);
+      seen.set(z.zona, c);
       return c;
     });
+    const legend = Array.from(seen.entries()).sort().map(([z, c]) => ({ color: c, label: z }));
+    if (mixtas) legend.push({ color: MIXED_ZONE_COLOR, label: `Frentes en 2 zonas — ponderada (${mixtas})` });
     return {
       colorByIndex,
-      legend: Array.from(seen.entries()).sort().map(([z, c]) => ({ color: c, label: z })),
+      legend,
+      note: "Zona por frente: las calles límite de la Zona Centro aplican Centro en ambos frentes (Ord. 130 t.o., art. 22). Esquinas y pasantes con frentes en zonas distintas usan el promedio ponderado por longitud de frente.",
     };
   }
 
@@ -210,7 +279,7 @@ export function computeExplore(
 
   const valueOf = (i: number): number | null => {
     if (indicator === "superficie") return area(i);
-    const fot = getZonaResumen(zonaOf(i))?.fotMax ?? null;
+    const fot = zoningOf(i).fotAplicacion;
     if (indicator === "fot") return fot;
     const a = area(i);
     return a != null && fot != null ? a * fot : null;
@@ -222,9 +291,9 @@ export function computeExplore(
     colorByIndex: values.map((v) => colorOf(v)),
     legend,
     note: indicator === "potencial"
-      ? "Estimación orientativa: no descuenta lo ya construido ni retiros. La categoría exacta dentro de la zona se verifica en el trámite."
+      ? "Estimación orientativa: superficie × FOT de aplicación (ponderado por frentes si corresponde). No descuenta lo ya construido ni retiros."
       : indicator === "fot"
-        ? "Si la zona tiene varias categorías se usa el FOT más alto."
+        ? "FOT de aplicación más alto (categoría C cuando existe), ponderado por frentes en esquinas y pasantes con dos zonas."
         : undefined,
   };
 }

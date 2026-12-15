@@ -27,14 +27,16 @@ import ExternalFeatureInfo, { type ExternalFeatureInfoState } from "@/components
 import { useAuth } from "@/contexts/AuthContext";
 import { Link } from "wouter";
 import { hasPermission } from "@/lib/auth";
-import { LAYERS, COLON_CENTER, COLON_ZOOM, ZONA_COLORS } from "@/lib/layers";
+import { LAYERS, COLON_CENTER, COLON_ZOOM, ZONA_COLORS, EXTERNAL_LAYERS } from "@/lib/layers";
 import { useLayerCatalog } from "@/hooks/useLayerCatalog";
 import { ZONA_NORMAS } from "@/lib/zonaData";
 import {
   buildParcelInsight, readParcelParam, writeParcelParam, computeExplore, crownMetrics,
   computeCanopyGrid, canopyColor,
-  type ParcelInsight, type ExploreIndicator, type LegendItem,
+  weightedIndicators,
+  type ParcelInsight, type ExploreIndicator, type LegendItem, type ParcelZoning,
 } from "@/lib/parcelInsights";
+import { buildStreetIndex, detectFrontages, frontageWeights, type StreetIndex } from "@/lib/zoneFrontage";
 import { fetchColonHydrology } from "@/lib/hydrology";
 import { area, bbox, booleanIntersects, buffer, featureCollection, intersect, union } from "@turf/turf";
 
@@ -1317,7 +1319,8 @@ export default function MapViewer() {
   const [exploreIndicator, setExploreIndicator] = useState<ExploreIndicator | null>(null);
   const [exploreLegend, setExploreLegend] = useState<{ legend: LegendItem[]; note?: string; loading: boolean } | null>(null);
   const exploreLayerRef = useRef<L.GeoJSON | null>(null);
-  const exploreZonaCacheRef = useRef<Array<string | null> | null>(null);
+  const exploreZonaCacheRef = useRef<ParcelZoning[] | null>(null);
+  const streetIndexRef = useRef<StreetIndex | null>(null);
   const [canopyActive, setCanopyActive] = useState(false);
   const [canopyStats, setCanopyStats] = useState<{ copas: number; totalCopasM2: number; celdas: number; loading: boolean } | null>(null);
   const canopyLayerRef = useRef<L.LayerGroup | null>(null);
@@ -2169,6 +2172,9 @@ export default function MapViewer() {
 
         let lyr: L.TileLayer | L.TileLayer.WMS;
         if (extDef.type === "wms") {
+          // Estilo con el color de la leyenda (si la capa lo define); también
+          // cuando el catálogo viene de la API, que no trae el SLD.
+          const sld = extDef.sld ?? EXTERNAL_LAYERS.find(l => l.id === extDef.id)?.sld;
           lyr = L.tileLayer.wms(extDef.url, {
             layers: extDef.wmsLayers ?? "",
             format: extDef.wmsFormat ?? "image/png",
@@ -2176,6 +2182,7 @@ export default function MapViewer() {
             attribution: extDef.attribution,
             opacity: extDef.opacity ?? 0.8,
             maxZoom: extDef.maxZoom ?? 19,
+            ...(sld ? { SLD_BODY: sld } : {}),
           } as L.WMSOptions);
         } else {
           // {date} in URL is replaced by Leaflet using the options object
@@ -2605,6 +2612,16 @@ export default function MapViewer() {
 
   // ── Ficha de parcela ampliada + enlace directo (?ncp=) ──────────────────
 
+  // Si cambia la calibración de zonas, recalcular la zona de cada parcela.
+  useEffect(() => { exploreZonaCacheRef.current = null; }, [zonaTransform]);
+
+  const getStreetIndex = useCallback(async (): Promise<StreetIndex | null> => {
+    if (streetIndexRef.current) return streetIndexRef.current;
+    const calles = await fetchAndCacheLayer("calle");
+    streetIndexRef.current = calles ? buildStreetIndex(calles) : null;
+    return streetIndexRef.current;
+  }, [fetchAndCacheLayer]);
+
   useEffect(() => {
     const sf = selectedFeature;
     const isParcel = Boolean(sf && /^parcela/i.test(sf.layerLabel) && sf.props?.NCP != null);
@@ -2620,19 +2637,25 @@ export default function MapViewer() {
     setParcelInsight(null);
     setParcelInsightLoading(true);
     (async () => {
-      const [zonas, inund] = await Promise.all([
+      const [zonas, inund, streets] = await Promise.all([
         fetchAndCacheLayer("zonas"),
         fetchAndCacheLayer("parcela_inundacion_cota10"),
+        getStreetIndex(),
       ]);
       const zonaName = zonas && sf.centroid ? resolveZonaNameAtPoint(zonas, sf.centroid[0], sf.centroid[1]) : null;
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       const inundRec = (inund?.features.find((f: any) => String(f?.properties?.NCP) === ncp)?.properties ?? null) as Record<string, unknown> | null;
+      const g = sf.geometry;
+      const ring: number[][] | null = g?.type === "Polygon" ? g.coordinates[0] : g?.type === "MultiPolygon" ? g.coordinates[0]?.[0] : null;
+      const frentes = ring && streets && zonas
+        ? detectFrontages(ring, streets, (lng, lat) => resolveZonaNameAtPoint(zonas, lng, lat), zonaName)
+        : [];
       if (cancelled) return;
-      setParcelInsight(buildParcelInsight(sf.props, zonaName, inundRec));
+      setParcelInsight(buildParcelInsight(sf.props, zonaName, inundRec, frentes));
       setParcelInsightLoading(false);
     })().catch(() => { if (!cancelled) setParcelInsightLoading(false); });
     return () => { cancelled = true; };
-  }, [selectedFeature, fetchAndCacheLayer]);
+  }, [selectedFeature, fetchAndCacheLayer, getStreetIndex]);
 
   // Al abrir el visor con ?ncp=..., buscar y mostrar esa parcela.
   const restoringParcelRef = useRef(false);
@@ -2670,10 +2693,11 @@ export default function MapViewer() {
     let cancelled = false;
     setExploreLegend({ legend: [], loading: true });
     (async () => {
-      const [parcels, zonas, inund] = await Promise.all([
+      const [parcels, zonas, inund, streets] = await Promise.all([
         fetchAndCacheLayer("parcela"),
         fetchAndCacheLayer("zonas"),
         fetchAndCacheLayer("parcela_inundacion_cota10"),
+        getStreetIndex(),
       ]);
       if (cancelled) return;
       if (!parcels) {
@@ -2682,19 +2706,34 @@ export default function MapViewer() {
       }
       if (!exploreZonaCacheRef.current || exploreZonaCacheRef.current.length !== parcels.features.length) {
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        exploreZonaCacheRef.current = parcels.features.map((f: any) => {
+        exploreZonaCacheRef.current = parcels.features.map((f: any): ParcelZoning => {
           const c = computeCentroid(f.geometry);
-          return c && zonas ? resolveZonaNameAtPoint(zonas, c[1], c[0]) : null;
+          const zona = c && zonas ? resolveZonaNameAtPoint(zonas, c[1], c[0]) : null;
+          const g = f.geometry;
+          const ring: number[][] | null = g?.type === "Polygon" ? g.coordinates[0] : g?.type === "MultiPolygon" ? g.coordinates[0]?.[0] : null;
+          const frentes = ring && streets && zonas
+            ? detectFrontages(ring, streets, (lng, lat) => resolveZonaNameAtPoint(zonas, lng, lat), zona)
+            : [];
+          const weights = frontageWeights(frentes, zona);
+          const { fotAplicacion } = weightedIndicators(weights);
+          const zonasAplic = Array.from(weights.keys());
+          return {
+            zona: zonasAplic.length === 1 ? zonasAplic[0] : zona,
+            mixta: zonasAplic.length > 1,
+            etiqueta: zonasAplic.join(" + ") || null,
+            fotAplicacion,
+          };
         });
       }
       const zonaArr = exploreZonaCacheRef.current ?? [];
+      const sinZona: ParcelZoning = { zona: null, mixta: false, etiqueta: null, fotAplicacion: null };
       const inundMap = new Map<string, Record<string, unknown>>();
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       inund?.features.forEach((f: any) => {
         if (f?.properties?.NCP != null) inundMap.set(String(f.properties.NCP), f.properties);
       });
       const res = computeExplore(
-        exploreIndicator, parcels, (i) => zonaArr[i] ?? null, inundMap,
+        exploreIndicator, parcels, (i) => zonaArr[i] ?? sinZona, inundMap,
         (z) => ZONA_COLORS[z] || ZONA_COLORS[""],
       );
       const features = parcels.features
@@ -2724,7 +2763,7 @@ export default function MapViewer() {
       if (!cancelled) setExploreLegend({ legend: [], loading: false, note: "No se pudo calcular el indicador." });
     });
     return () => { cancelled = true; };
-  }, [exploreIndicator, mapReady, fetchAndCacheLayer]);
+  }, [exploreIndicator, mapReady, fetchAndCacheLayer, getStreetIndex]);
 
   // ── Cobertura de copas del arbolado (grilla de 100 m) ───────────────────
 
