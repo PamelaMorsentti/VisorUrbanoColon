@@ -1,0 +1,505 @@
+openapi: 3.1.0
+info:
+  # Do not change the title, if the title changes, the import paths will be broken
+  title: Api
+  version: 0.1.0
+  description: API para el Sistema de Inventario de Arbolado Urbano - Municipio de Colón, Entre Ríos
+servers:
+  - url: /api
+    description: Base API path
+tags:
+  - name: health
+    description: Health operations
+  - name: arboles
+    description: Gestión del inventario de arbolado urbano
+  - name: especies
+    description: Especies de árboles
+  - name: stats
+    description: Estadísticas del arbolado
+
+paths:
+  /healthz:
+    get:
+      operationId: healthCheck
+      tags: [health]
+      summary: Health check
+      description: Returns server health status
+      responses:
+        "200":
+          description: Healthy
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HealthStatus"
+
+  /arboles:
+    get:
+      operationId: listArboles
+      tags: [arboles]
+      summary: Listar árboles del inventario
+      parameters:
+        - name: especie
+          in: query
+          schema:
+            type: string
+          description: Filtrar por especie
+        - name: estado
+          in: query
+          schema:
+            type: string
+            enum: [bueno, regular, malo]
+          description: Filtrar por estado sanitario
+        - name: calle
+          in: query
+          schema:
+            type: string
+          description: Filtrar por nombre de calle
+        - name: fuente_dato
+          in: query
+          schema:
+            type: string
+            enum: [ia, manual, drone]
+          description: Filtrar por fuente de datos
+        - name: parcela_id
+          in: query
+          schema:
+            type: string
+          description: Filtrar por nomenclatura catastral de parcela
+        - name: especie_confirmada
+          in: query
+          schema:
+            type: boolean
+          description: Filtrar solo especies confirmadas
+        - name: borrador
+          in: query
+          schema:
+            type: boolean
+          description: "Incluir candidatos sin validar (por defecto: false = solo confirmados)"
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            default: 100
+            minimum: 1
+            maximum: 1000
+        - name: offset
+          in: query
+          schema:
+            type: integer
+            default: 0
+            minimum: 0
+      responses:
+        "200":
+          description: Lista de árboles
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ArbolesListResponse"
+
+    post:
+      operationId: createArbol
+      tags: [arboles]
+      summary: Registrar un nuevo árbol
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ArbolInput"
+      responses:
+        "201":
+          description: Árbol creado
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Arbol"
+        "400":
+          description: Datos inválidos
+
+  /arboles/stats:
+    get:
+      operationId: getArbolesStats
+      tags: [stats]
+      summary: Estadísticas del inventario de arbolado
+      responses:
+        "200":
+          description: Estadísticas del arbolado
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ArbolesStats"
+
+  /arboles/geojson:
+    get:
+      operationId: getArbolesGeoJson
+      tags: [arboles]
+      summary: Exportar árboles como GeoJSON (para QGIS y visualización en mapa)
+      parameters:
+        - name: especie
+          in: query
+          schema:
+            type: string
+        - name: estado
+          in: query
+          schema:
+            type: string
+            enum: [bueno, regular, malo]
+        - name: calle
+          in: query
+          schema:
+            type: string
+        - name: fuente_dato
+          in: query
+          schema:
+            type: string
+            enum: [ia, manual, drone]
+      responses:
+        "200":
+          description: FeatureCollection GeoJSON con todos los árboles
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GeoJsonFeatureCollection"
+
+  /arboles/{id}:
+    get:
+      operationId: getArbol
+      tags: [arboles]
+      summary: Obtener un árbol por ID
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Árbol encontrado
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Arbol"
+        "404":
+          description: Árbol no encontrado
+
+    patch:
+      operationId: updateArbol
+      tags: [arboles]
+      summary: Actualizar datos de un árbol
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ArbolUpdate"
+      responses:
+        "200":
+          description: Árbol actualizado
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Arbol"
+        "404":
+          description: Árbol no encontrado
+
+    delete:
+      operationId: deleteArbol
+      tags: [arboles]
+      summary: Eliminar un árbol del inventario
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "204":
+          description: Árbol eliminado
+        "404":
+          description: Árbol no encontrado
+
+  /especies:
+    get:
+      operationId: listEspecies
+      tags: [especies]
+      summary: Listar especies registradas en el inventario
+      responses:
+        "200":
+          description: Lista de especies
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EspeciesListResponse"
+
+components:
+  schemas:
+    HealthStatus:
+      type: object
+      properties:
+        status:
+          type: string
+      required:
+        - status
+
+    Arbol:
+      type: object
+      required:
+        - id
+        - latitud
+        - longitud
+        - especie_confirmada
+        - fuente_dato
+        - fecha_relevamiento
+        - borrador
+        - createdAt
+        - updatedAt
+      properties:
+        id:
+          type: integer
+        latitud:
+          type: number
+          description: Latitud WGS84
+        longitud:
+          type: number
+          description: Longitud WGS84
+        especie:
+          type: ["string", "null"]
+          description: Nombre científico o vulgar de la especie
+        especie_confirmada:
+          type: boolean
+          default: false
+        estado:
+          type: ["string", "null"]
+          enum: ["bueno", "regular", "malo", null]
+          description: Estado sanitario del árbol
+        altura_estimada:
+          type: ["number", "null"]
+          description: Altura estimada en metros
+        diametro_copa:
+          type: ["number", "null"]
+          description: Diámetro de copa estimado en metros
+        parcela_id:
+          type: ["string", "null"]
+          description: Nomenclatura catastral de la parcela asociada
+        calle:
+          type: ["string", "null"]
+          description: Nombre de la calle
+        numero_aproximado:
+          type: ["string", "null"]
+          description: Número de domicilio aproximado
+        observaciones:
+          type: ["string", "null"]
+        fecha_relevamiento:
+          type: string
+          format: date
+          description: Fecha del relevamiento (YYYY-MM-DD)
+        fuente_dato:
+          type: string
+          enum: [ia, manual, drone]
+          default: manual
+        borrador:
+          type: boolean
+          default: false
+          description: "true = candidato sin validar (detección automática); false = árbol confirmado"
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+
+    ArbolInput:
+      type: object
+      required:
+        - latitud
+        - longitud
+      properties:
+        latitud:
+          type: number
+        longitud:
+          type: number
+        especie:
+          type: string
+        especie_confirmada:
+          type: boolean
+          default: false
+        estado:
+          type: string
+          enum: [bueno, regular, malo]
+        altura_estimada:
+          type: number
+        diametro_copa:
+          type: number
+        parcela_id:
+          type: string
+        calle:
+          type: string
+        numero_aproximado:
+          type: string
+        observaciones:
+          type: string
+        fecha_relevamiento:
+          type: string
+          format: date
+        fuente_dato:
+          type: string
+          enum: [ia, manual, drone]
+          default: manual
+        borrador:
+          type: boolean
+          default: false
+
+    ArbolUpdate:
+      type: object
+      properties:
+        latitud:
+          type: number
+        longitud:
+          type: number
+        especie:
+          type: ["string", "null"]
+        especie_confirmada:
+          type: boolean
+        estado:
+          type: ["string", "null"]
+          enum: ["bueno", "regular", "malo", null]
+        altura_estimada:
+          type: ["number", "null"]
+        diametro_copa:
+          type: ["number", "null"]
+        parcela_id:
+          type: ["string", "null"]
+        calle:
+          type: ["string", "null"]
+        numero_aproximado:
+          type: ["string", "null"]
+        observaciones:
+          type: ["string", "null"]
+        fecha_relevamiento:
+          type: string
+          format: date
+        fuente_dato:
+          type: string
+          enum: [ia, manual, drone]
+        borrador:
+          type: boolean
+
+    ArbolesListResponse:
+      type: object
+      required:
+        - data
+        - total
+      properties:
+        data:
+          type: array
+          items:
+            $ref: "#/components/schemas/Arbol"
+        total:
+          type: integer
+
+    ArbolesStats:
+      type: object
+      required:
+        - total
+        - por_estado
+        - por_fuente
+        - por_especie
+        - sin_especie
+        - confirmados
+        - borradores
+      properties:
+        total:
+          type: integer
+        sin_especie:
+          type: integer
+        confirmados:
+          type: integer
+        borradores:
+          type: integer
+          description: "Candidatos sin validar (detección automática)"
+        por_estado:
+          type: object
+          required: [bueno, regular, malo, sin_dato]
+          properties:
+            bueno:
+              type: integer
+            regular:
+              type: integer
+            malo:
+              type: integer
+            sin_dato:
+              type: integer
+        por_fuente:
+          type: object
+          required: [ia, manual, drone]
+          properties:
+            ia:
+              type: integer
+            manual:
+              type: integer
+            drone:
+              type: integer
+        por_especie:
+          type: array
+          items:
+            type: object
+            required: [especie, cantidad]
+            properties:
+              especie:
+                type: string
+              cantidad:
+                type: integer
+
+    EspeciesListResponse:
+      type: object
+      required:
+        - data
+      properties:
+        data:
+          type: array
+          items:
+            type: string
+
+    GeoJsonFeature:
+      type: object
+      required:
+        - type
+        - geometry
+        - properties
+      properties:
+        type:
+          type: string
+          enum: [Feature]
+        geometry:
+          type: object
+          required: [type, coordinates]
+          properties:
+            type:
+              type: string
+              enum: [Point]
+            coordinates:
+              type: array
+              items:
+                type: number
+        properties:
+          $ref: "#/components/schemas/Arbol"
+
+    GeoJsonFeatureCollection:
+      type: object
+      required:
+        - type
+        - features
+      properties:
+        type:
+          type: string
+          enum: [FeatureCollection]
+        features:
+          type: array
+          items:
+            $ref: "#/components/schemas/GeoJsonFeature"

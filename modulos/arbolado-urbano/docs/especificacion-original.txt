@@ -1,0 +1,245 @@
+Actúa como un equipo interdisciplinario experto en desarrollo de software, sistemas GIS, visión por computadora y planificación urbana municipal en Argentina.
+
+Tu objetivo es diseñar e iniciar el desarrollo de una aplicación para la detección, geolocalización y gestión del arbolado urbano en la ciudad de Colón, Entre Ríos (Argentina), utilizando imágenes aéreas, datos catastrales municipales existentes y fuentes públicas.
+
+El sistema debe ser compatible con flujos de trabajo municipales reales, especialmente integrable con QGIS y bases de datos existentes.
+
+---
+
+## 🎯 OBJETIVO GENERAL
+
+Desarrollar un sistema municipal que permita:
+
+1. Detectar automáticamente árboles en imágenes aéreas del ejido urbano de Colón.
+2. Geolocalizar cada árbol con precisión dentro del sistema catastral municipal.
+3. Asociar cada árbol a su parcela, frente y dirección aproximada.
+4. Permitir la carga, validación y edición manual de especies por parte del municipio.
+5. Generar un inventario digital dinámico del arbolado urbano.
+6. Visualizar la información en un mapa web interactivo para uso interno (y potencialmente público).
+
+---
+
+## 📍 CONTEXTO ESPECÍFICO DEL MUNICIPIO
+
+El sistema debe adaptarse a que ya se dispone de:
+
+* Capas de catastro municipal (parcelas, manzanas, ejes de calle).
+* Datos de numeración domiciliaria estimada por cuadra.
+* Información de distancias desde puertas a esquinas.
+* Trabajo previo en QGIS con capas SHP y CSV.
+* Necesidad de vincular datos por nomenclatura catastral.
+
+El sistema debe poder integrarse con estos datos y no reemplazarlos.
+
+---
+
+## 🧩 REQUISITOS FUNCIONALES ESPECÍFICOS
+
+### 1. Detección de árboles en imágenes aéreas
+
+* Utilizar imágenes de alta resolución (preferentemente drones o Bing/Google como referencia visual).
+* Implementar un modelo de detección (YOLOv8 o segmentación tipo U-Net).
+* Detectar copas de árboles individuales.
+* Exportar resultados como puntos georreferenciados.
+
+IMPORTANTE:
+El sistema debe diferenciar árboles de:
+
+* Sombras
+* Arbustos
+* Elementos urbanos (postes, techos, etc.)
+
+---
+
+### 2. Georreferenciación y vinculación catastral
+
+* Convertir coordenadas de píxeles a coordenadas reales (CRS local o WGS84).
+* Asociar cada árbol a:
+
+  * Parcela más cercana
+  * Frente de parcela
+  * Calle correspondiente
+* Calcular posición relativa dentro de la cuadra (útil para numeración aproximada).
+
+---
+
+### 3. Identificación de especie (enfoque realista)
+
+Dado que la imagen aérea no es suficiente, el sistema debe implementar un enfoque híbrido:
+
+#### a) Inicial:
+
+* Campo "especie" editable manualmente.
+
+#### b) Intermedio:
+
+* Sugerencia automática basada en:
+
+  * Zona
+  * Tipo de calle
+  * Distancia entre árboles
+  * Patrones urbanos
+
+#### c) Avanzado:
+
+* Integración futura con imágenes a nivel calle o relevamiento móvil.
+
+---
+
+### 4. Base de datos municipal (PostGIS)
+
+Diseñar una base de datos con al menos las siguientes tablas:
+
+#### Tabla: arbolado
+
+* id
+* geometría (POINT)
+* especie (texto)
+* especie_confirmada (boolean)
+* estado (bueno, regular, malo)
+* altura_estimada
+* diametro_copa
+* parcela_id
+* calle
+* numero_aproximado
+* fecha_relevamiento
+* fuente_dato (IA / manual / drone)
+
+#### Tabla: imagenes
+
+* id
+* arbol_id
+* url o path
+* tipo (aérea / calle)
+
+---
+
+### 5. Integración con QGIS
+
+El sistema debe permitir:
+
+* Exportar resultados a SHP / GeoJSON.
+* Cargar directamente en QGIS.
+* Actualizar datos desde QGIS hacia la base de datos.
+* Mantener compatibilidad con capas existentes.
+
+---
+
+### 6. Aplicación web (uso municipal)
+
+Desarrollar una app web con:
+
+#### Funcionalidades:
+
+* Visualización en mapa (Leaflet)
+* Capas:
+
+  * Árboles detectados
+  * Parcelas
+  * Calles
+* Filtros:
+
+  * Por especie
+  * Por estado
+* Edición:
+
+  * Cambiar especie
+  * Marcar estado
+  * Agregar observaciones
+* Búsqueda por:
+
+  * Dirección
+  * Nomenclatura catastral
+
+---
+
+### 7. API Backend
+
+Desarrollar API con Flask o FastAPI:
+
+Endpoints mínimos:
+
+* GET /arboles
+* GET /arboles/{id}
+* POST /arboles
+* PUT /arboles/{id}
+* DELETE /arboles/{id}
+* GET /arboles?especie=...
+* GET /arboles?calle=...
+
+---
+
+## 🛰️ FUENTES DE DATOS A UTILIZAR
+
+Priorizar:
+
+1. Datos municipales propios (catastro)
+2. Imágenes aéreas disponibles
+3. OpenStreetMap (complementario)
+4. Imágenes de drones (si se dispone)
+
+---
+
+## 🏗️ ARQUITECTURA DEL SISTEMA
+
+Definir una arquitectura modular con:
+
+1. Módulo de procesamiento de imágenes
+2. Módulo geoespacial
+3. Base de datos PostGIS
+4. API backend
+5. Frontend web (Leaflet)
+6. Integración con QGIS
+
+Incluir flujo de datos completo desde imagen hasta visualización.
+
+---
+
+## ⚙️ TECNOLOGÍAS OBLIGATORIAS
+
+* Python
+* OpenCV
+* Ultralytics YOLO
+* Rasterio / GDAL
+* Geopandas
+* PostgreSQL + PostGIS
+* Flask o FastAPI
+* Leaflet
+
+---
+
+## 🚀 ENTREGABLES ESPERADOS
+
+1. Estructura de carpetas del proyecto
+2. Script inicial de detección de árboles
+3. Script de conversión a coordenadas geográficas
+4. Modelo de base de datos SQL
+5. API funcional mínima
+6. Ejemplo de visualización en mapa web
+7. Guía para integración con QGIS
+
+---
+
+## 📈 CONSIDERACIONES CLAVE
+
+* El sistema debe ser usable por personal municipal no técnico.
+* Debe permitir validación humana obligatoria.
+* Debe ser escalable a otras ciudades.
+* Debe funcionar inicialmente como prototipo (MVP).
+* Priorizar software open source.
+
+---
+
+## 🧠 FORMA DE RESPUESTA
+
+Responder en fases claras:
+
+1. Diseño del sistema adaptado al municipio
+2. Arquitectura técnica detallada
+3. Base de datos (SQL)
+4. Código inicial (detección + georreferenciación)
+5. API backend
+6. Frontend mapa
+7. Integración con QGIS
+
+Ser específico, técnico y orientado a implementación real en un municipio argentino.
