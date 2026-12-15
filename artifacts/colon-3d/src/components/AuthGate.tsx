@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
-import { Shield, User, Eye, Lock, X, LogOut, ChevronDown } from "lucide-react";
+import { Shield, User, Eye, Lock, X, LogOut, ChevronDown, Database, ClipboardPen } from "lucide-react";
+import { useLocation } from "wouter";
 import { useAuth } from "@/contexts/AuthContext";
 import {
   getAdminPassword,
@@ -24,6 +25,7 @@ export function AuthButton({
 }) {
   const { user, logout } = useAuth();
   const [menuOpen, setMenuOpen] = useState(false);
+  const [, navigate] = useLocation();
 
   // Keep other floating panels in sync with auth menu visibility.
   // This prevents UI overlap in the top-right corner on compact layouts.
@@ -81,6 +83,28 @@ export function AuthButton({
             <Eye size={12} />
             Abrir dashboard
           </button>
+          {user.role === "admin" && (
+            <>
+              {/* Antes eran botones flotantes sobre el mapa que tapaban menús y paneles. */}
+              <button
+                onClick={() => {
+                  window.dispatchEvent(new CustomEvent("colon3d:open-admin-data-panel"));
+                  setMenuOpen(false);
+                }}
+                className="w-full flex items-center gap-2 px-3 py-2 text-xs text-muted-foreground hover:text-foreground hover:bg-card/50 transition-colors"
+              >
+                <Database size={12} />
+                Panel admin de datos
+              </button>
+              <button
+                onClick={() => { setMenuOpen(false); navigate("/admin/obras-manual"); }}
+                className="w-full flex items-center gap-2 px-3 py-2 text-xs text-muted-foreground hover:text-foreground hover:bg-card/50 transition-colors"
+              >
+                <ClipboardPen size={12} />
+                Carga manual de obras
+              </button>
+            </>
+          )}
           {user.role === "admin" && (
             <button
               onClick={() => openExternal(adminEditorUrl)}

@@ -88,18 +88,24 @@ export default function AnalysisPanel({
         const zona = f.properties?.ZONA || "Sin zona";
         if (!counts[zona]) counts[zona] = { count: 0, area: 0 };
         counts[zona].count++;
-        // Estimate area from bounding box (rough)
-        if (f.geometry?.coordinates?.[0]) {
-          const ring = f.geometry.coordinates[0] as number[][];
+        // zonas.geojson trae los límites como LineString cerradas (no Polygon):
+        // antes se tomaba coordinates[0] como anillo y daba "NaN ha".
+        const g = f.geometry;
+        const rings: number[][][] = !g ? [] :
+          g.type === "Polygon" ? [g.coordinates[0]] :
+          g.type === "MultiPolygon" ? g.coordinates.map((p: number[][][]) => p[0]) :
+          g.type === "LineString" ? [g.coordinates] :
+          g.type === "MultiLineString" ? g.coordinates : [];
+        for (const ring of rings) {
+          if (!Array.isArray(ring) || ring.length < 3) continue;
+          const lat0 = ring.reduce((acc: number, c: number[]) => acc + c[1], 0) / ring.length;
+          const mLat = 111320, mLng = 111320 * Math.cos(lat0 * Math.PI / 180);
           let area = 0;
-          for (let i = 0; i < ring.length; i++) {
-            const j = (i + 1) % ring.length;
-            area += ring[i][0] * ring[j][1];
-            area -= ring[j][0] * ring[i][1];
+          for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+            area += (ring[j][0] * mLng) * (ring[i][1] * mLat) - (ring[i][0] * mLng) * (ring[j][1] * mLat);
           }
-          const degArea = Math.abs(area / 2);
-          // Convert to approx m² (1 deg lat ≈ 111,000 m, lon ≈ 84,000 m at lat -32)
-          counts[zona].area += degArea * 111000 * 84000;
+          const a = Math.abs(area / 2);
+          if (Number.isFinite(a)) counts[zona].area += a;
         }
       }
       const stats: ZonaStats[] = Object.entries(counts)
@@ -240,7 +246,20 @@ export default function AnalysisPanel({
           onClick={() => { onActivateDensidad(); }}
           badge={densidadActive ? "Activo" : undefined}
           badgeColor="text-purple-400"
-        />
+        >
+          {densidadActive && (
+            <div className="mt-2 space-y-1.5">
+              <div className="text-[10px] text-muted-foreground">Ocupación del suelo: superficie edificada en PB / superficie de la manzana</div>
+              <LegendList items={[
+                { color: "#0f172a", label: "Sin edificación" },
+                { color: "#1e3a5f", label: "≈ 15 %" },
+                { color: "#1d4ed8", label: "≈ 30 %" },
+                { color: "#f59e0b", label: "≈ 45 %" },
+                { color: "#ef4444", label: "≥ 60 %" },
+              ]} />
+            </div>
+          )}
+        </AnalysisCard>
 
         {/* Obras temporal heatmap */}
         <AnalysisCard
