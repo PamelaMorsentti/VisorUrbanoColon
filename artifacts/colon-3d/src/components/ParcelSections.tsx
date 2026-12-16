@@ -47,7 +47,7 @@ export default function ParcelSections({ insight, loading }: { insight: ParcelIn
   }
   if (!insight) return null;
 
-  const { zona, areaM2, potencialM2, inundacion, ncp } = insight;
+  const { zona, zonasAplicables, frentes, ponderado, fotAplicacion, areaM2, potencialM2, inundacion, ncp } = insight;
 
   const copyLink = async () => {
     if (!ncp) return;
@@ -64,10 +64,43 @@ export default function ParcelSections({ insight, loading }: { insight: ParcelIn
   return (
     <div data-testid="parcel-sections">
       <Section icon={<Building2 size={12} className="text-emerald-400" />} title="Normativa urbanística">
-        {zona ? (
+        {zonasAplicables.length > 0 ? (
           <>
-            <Row label="Zona" value={zona.zona} />
-            {zona.categorias.length > 0 ? zona.categorias.map(c => (
+            <Row
+              label="Zona de aplicación"
+              value={zonasAplicables.map(z => z.zona).join(" + ") + (ponderado ? " (ponderada)" : "")}
+            />
+            {zona && !zonasAplicables.some(z => z.zona === zona.zona) && (
+              <Row label="Zona del centro de la parcela" value={zona.zona} />
+            )}
+            {frentes.length > 0 && (
+              <div className="mt-1 space-y-0.5">
+                <div className="text-[10px] uppercase tracking-wide text-muted-foreground">Frentes</div>
+                {frentes.map(f => {
+                  const zr = zonasAplicables.find(z => z.zona === f.zona);
+                  const retiro = zr?.categorias[0]?.retiroLM;
+                  return (
+                    <div key={f.calle} className="text-[11px] text-foreground/90">
+                      {f.calle} · {f.longitudM.toLocaleString("es-AR", { maximumFractionDigits: 1 })} m · {f.zona ?? "sin zona"}
+                      {retiro ? <span className="text-muted-foreground"> · retiro LM: {retiro}</span> : null}
+                      {f.porLimiteCentro && <span className="text-amber-300"> · calle límite de Zona Centro: rige Centro en ambos frentes</span>}
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+            {ponderado && (
+              <div className="rounded-md bg-amber-400/10 border border-amber-400/20 px-2 py-1.5 mt-1">
+                <div className="text-[11px] font-semibold text-foreground">Indicadores ponderados por frente</div>
+                {ponderado.map(p => (
+                  <div key={p.categoria} className="text-[10px] text-muted-foreground">
+                    Cat. {p.categoria}: FOS {p.fos != null ? p.fos.toLocaleString("es-AR", { maximumFractionDigits: 2 }) : "—"} · FOT {p.fot != null ? p.fot.toLocaleString("es-AR", { maximumFractionDigits: 2 }) : "—"}
+                  </div>
+                ))}
+                <div className="text-[10px] text-muted-foreground/80 mt-0.5">Promedio ponderado por la longitud de cada frente (lotes en esquina / pasantes).</div>
+              </div>
+            )}
+            {zonasAplicables.map(zr => zr.categorias.length > 0 ? zr.categorias.map(c => (
               <div key={c.nomenclatura} className="rounded-md bg-white/5 px-2 py-1.5 mt-1">
                 <div className="text-[11px] font-semibold text-foreground">{c.nombre} <span className="text-muted-foreground font-normal">({c.nomenclatura})</span></div>
                 <div className="text-[10px] text-muted-foreground leading-snug">
@@ -75,22 +108,22 @@ export default function ParcelSections({ insight, loading }: { insight: ParcelIn
                   Retiro LM {c.retiroLM} · Medianera {c.retiroMedianera} · Suelo absorbente {c.sueloAbsorbente}
                 </div>
               </div>
-            )) : <Row label="Indicadores" value="Sin datos cargados para esta zona" />}
-            <p className="text-[10px] text-muted-foreground/70 pt-1">Fuente: Ord. 130/22. Información orientativa, no reemplaza el certificado urbanístico.</p>
+            )) : <Row key={zr.zona} label={zr.zona} value="Indicadores no cargados para esta zona" />)}
+            <p className="text-[10px] text-muted-foreground/70 pt-1">
+              Categorías de edificación (art. 21): A vivienda individual · B multifamiliar, hotelería, salud, educación, culto · C comercial, administrativo, deportivo, cultural.
+              Fuente: Ord. 130 (texto ordenado, mod. Ord. 2/2025). Información orientativa, no reemplaza el certificado urbanístico.
+            </p>
           </>
         ) : (
-          <p className="text-[11px] text-muted-foreground">La parcela no cae dentro de una zona de la Ord. 130/22.</p>
+          <p className="text-[11px] text-muted-foreground">La parcela no cae dentro de una zona cargada.</p>
         )}
       </Section>
 
       <Section icon={<Ruler size={12} className="text-sky-400" />} title="Potencial constructivo">
         <Row label="Superficie parcela" value={areaM2 != null ? fmtM2(areaM2) : "—"} />
-        <Row label="FOT máximo zona" value={zona?.fotMax != null ? zona.fotMax.toLocaleString("es-AR") : "—"} />
+        <Row label={ponderado ? "FOT ponderado (máx.)" : "FOT máximo zona"} value={fotAplicacion != null ? fotAplicacion.toLocaleString("es-AR", { maximumFractionDigits: 2 }) : "—"} />
         <Row label="m² edificables (máx.)" value={potencialM2 != null ? fmtM2(potencialM2) : "—"} />
-        {zona?.fotMin != null && zona.fotMax != null && zona.fotMin !== zona.fotMax && areaM2 != null && (
-          <Row label="Rango por categoría" value={`${fmtM2(areaM2 * zona.fotMin)} – ${fmtM2(areaM2 * zona.fotMax)}`} />
-        )}
-        <p className="text-[10px] text-muted-foreground/70 pt-1">Superficie × FOT. No descuenta lo construido ni retiros.</p>
+        <p className="text-[10px] text-muted-foreground/70 pt-1">Superficie × FOT de aplicación. No descuenta lo construido ni retiros.</p>
       </Section>
 
       <Section icon={<Droplets size={12} className="text-orange-400" />} title="Riesgo de inundación" defaultOpen={Boolean(inundacion)}>
