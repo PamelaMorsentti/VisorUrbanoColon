@@ -796,8 +796,18 @@ function getPointLayer(layerId: string, latlng: L.LatLng, feature?: { properties
     const d = Number(feature?.properties?.d) || 4;
     const h = Number(feature?.properties?.h) || 0;
     const c = treeHeightColor(h);
+    // Copas estimadas por relleno de canopeo ("o" = "r"): borde punteado y relleno más tenue.
+    const estimada = feature?.properties?.o === "r";
     // Radio real en metros (la copa se ve a escala al acercar).
-    return L.circle(latlng, { radius: d / 2, fillColor: c, fillOpacity: 0.55, color: "#052e16", weight: 0.6, opacity: 0.8 });
+    return L.circle(latlng, {
+      radius: d / 2,
+      fillColor: c,
+      fillOpacity: estimada ? 0.4 : 0.55,
+      color: "#052e16",
+      weight: 0.6,
+      opacity: 0.8,
+      dashArray: estimada ? "2 2" : undefined,
+    });
   }
   const OSM_COLORS: Record<string, string> = {
     osm_culto: "#a855f7",
@@ -1774,7 +1784,10 @@ export default function MapViewer() {
           displayProps = {
             ALTURA_COPA_M: Number(rawProps.h),
             COPA_DIAMETRO_M: Number(rawProps.d),
-            ORIGEN: "Detección automática sobre alturas de copa Meta/WRI v2 (imágenes 2017–2019). Sin verificación de campo.",
+            ORIGEN:
+              rawProps.o === "r"
+                ? "Copa estimada por relleno de canopeo continuo (alturas Meta/WRI v2, imágenes 2017–2019). Posición aproximada; sin verificación de campo."
+                : "Detección automática sobre alturas de copa Meta/WRI v2 (imágenes 2017–2019). Sin verificación de campo.",
           };
         }
         if (layerId === "arbol") {

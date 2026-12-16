@@ -12,14 +12,24 @@ Genera `artifacts/colon-3d/public/data/arbolado_detectado.geojson` (capa "Arbola
 ## Pasos
 ```bash
 python3 crop.py <carpeta con los .tif> chm_colon.tif          # recorte al casco + periurbano
-python3 detect.py chm_colon.tif arbolado.geojson copas.tif     # cimas + copas
+python3 detect.py chm_colon.tif detectados.geojson copas.tif   # cimas + copas
+python3 fill.py chm_colon.tif detectados.geojson arbolado.geojson   # relleno de arboledas continuas
 ```
 `detect.py`: suavizado gaussiano; cimas = máximos locales ≥ 3 m sobre una versión más suavizada (σ = 2)
 con distancia mínima según altura; supresión de no-máximos (3 / 4 / 5,5 m); copas por watershed
 limitadas a un radio alométrico (1,5 m + 0,35 × altura, entre 2,5 y 9 m); se descartan copas < 5 m².
 
+`fill.py`: en el canopeo ≥ 3 m que quedó fuera de toda copa (hileras de vereda y patios que el CHM suaviza
+como una sola mancha) ubica copas adicionales en los máximos de distancia al borde, separadas ≥ 3,5 m, con
+radio = distancia al borde + 1 m, limitado al radio alométrico (hasta 7 m). Propiedad `o`: `c` = cima
+detectada, `r` = copa estimada por relleno (en el visor, borde punteado).
+
 ## Resultado (16/12/2026)
-- 92.515 árboles en el recorte (casco, periurbano y quintas); altura mediana 9 m; diámetro de copa mediano 6 m.
+- Con el relleno: 156.524 copas (92.515 cimas + 64.009 estimadas); canopeo ≥ 3 m cubierto por copas
+  pasa de 24 % a 47 % en todo el recorte (lo no cubierto es sobre todo monte continuo en islas y zona rural).
+  Las copas estimadas tienen posición aproximada: sirven para cobertura y conteo por manzana, no como
+  inventario árbol por árbol.
+- Solo cimas: 92.515 árboles en el recorte (casco, periurbano y quintas); altura mediana 9 m; diámetro de copa mediano 6 m.
 - Control visual por muestreo sobre imagen satelital reciente: la mayoría de las detecciones cae sobre copas
   (≈ 8 de cada 10); se pierden árboles chicos, copas bajo otras copas y árboles posteriores a 2017–2019
   (estimado: se detecta ≈ 6 de cada 10 árboles visibles). Algunas detecciones caen junto a techos por el

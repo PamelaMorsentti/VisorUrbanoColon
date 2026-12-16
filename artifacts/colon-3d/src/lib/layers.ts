@@ -286,7 +286,7 @@ export const LAYERS: LayerDef[] = [
     color: "#4ade80",
     defaultVisible: false,
     group: "Verde urbano",
-    description: "Árboles detectados automáticamente sobre el mapa de alturas de copa de Meta y WRI (v2, 1 m; imágenes satelitales 2017–2019). Círculo = diámetro de copa; color = altura. Sin verificación de campo.",
+    description: "Árboles detectados automáticamente sobre el mapa de alturas de copa de Meta y WRI (v2, 1 m; imágenes satelitales 2017–2019). Círculo = diámetro de copa; color = altura; borde punteado = copa estimada dentro de arboleda continua. Sin verificación de campo.",
     lazy: true,
   },
   {
