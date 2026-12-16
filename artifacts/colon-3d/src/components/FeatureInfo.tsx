@@ -47,6 +47,7 @@ const FIELD_LABELS: Record<string, string> = {
   CURVA_ID: "ID Curva",
   COPA_AREA_M2: "Superficie de copa / arboleda",
   COPA_DIAMETRO_M: "Diámetro de copa (equiv.)",
+  ALTURA_COPA_M: "Altura estimada",
 };
 
 const HIDDEN_PROPS = new Set([
@@ -65,6 +66,7 @@ function formatValue(key: string, val: unknown): string {
     if (key === "LARGO" || key === "FRENTE" || key === "PERIMETRO")
       return `${val.toLocaleString("es-AR", { maximumFractionDigits: 2 })} m`;
     if (key === "COTA" || key === "Z") return `${val.toFixed(3)} m`;
+    if (key === "ALTURA_COPA_M") return `${val} m`;
     if (key === "COPA_AREA_M2") return `${Math.round(val).toLocaleString("es-AR")} m²`;
     if (key === "COPA_DIAMETRO_M") return `${val.toLocaleString("es-AR", { maximumFractionDigits: 1 })} m`;
     if (Number.isInteger(val)) return val.toLocaleString("es-AR");
