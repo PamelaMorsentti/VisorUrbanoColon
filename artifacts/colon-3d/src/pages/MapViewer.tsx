@@ -782,7 +782,23 @@ function getManzanaDensityStyle(feature: FeatureCollection, densData: DensidadDa
   return { fillColor, fillOpacity: ocupacion > 0 ? 0.85 : 0.3, color: "#3a4255", weight: 0.5, opacity: 0.5 };
 }
 
-function getPointLayer(layerId: string, latlng: L.LatLng): L.Layer {
+// Arbolado detectado: color por altura (m).
+export function treeHeightColor(h: number): string {
+  if (h < 6) return "#bbf7d0";
+  if (h < 10) return "#4ade80";
+  if (h < 15) return "#16a34a";
+  if (h < 20) return "#15803d";
+  return "#14532d";
+}
+
+function getPointLayer(layerId: string, latlng: L.LatLng, feature?: { properties?: Record<string, unknown> | null }): L.Layer {
+  if (layerId === "arbolado_detectado") {
+    const d = Number(feature?.properties?.d) || 4;
+    const h = Number(feature?.properties?.h) || 0;
+    const c = treeHeightColor(h);
+    // Radio real en metros (la copa se ve a escala al acercar).
+    return L.circle(latlng, { radius: d / 2, fillColor: c, fillOpacity: 0.55, color: "#052e16", weight: 0.6, opacity: 0.8 });
+  }
   const OSM_COLORS: Record<string, string> = {
     osm_culto: "#a855f7",
     osm_turismo: "#f59e0b",
@@ -1740,7 +1756,7 @@ export default function MapViewer() {
         }
         return baseStyle;
       },
-      pointToLayer: isPoint ? (_, latlng) => getPointLayer(layerId, latlng) : undefined,
+      pointToLayer: isPoint ? (feature, latlng) => getPointLayer(layerId, latlng, feature) : undefined,
       onEachFeature: (feature, featureLayer) => {
         if (!feature.properties) return;
         const rawProps = feature.properties as Record<string, unknown>;
@@ -1753,6 +1769,13 @@ export default function MapViewer() {
             const area = computePolygonAreaM2(coords as number[][]);
             if (area > 0) displayProps = { ...displayProps, AREA: Math.round(area) };
           }
+        }
+        if (layerId === "arbolado_detectado") {
+          displayProps = {
+            ALTURA_COPA_M: Number(rawProps.h),
+            COPA_DIAMETRO_M: Number(rawProps.d),
+            ORIGEN: "Detección automática sobre alturas de copa Meta/WRI v2 (imágenes 2017–2019). Sin verificación de campo.",
+          };
         }
         if (layerId === "arbol") {
           const crown = crownMetrics(feature.geometry);
