@@ -1,5 +1,6 @@
 import { useState, useCallback } from "react";
 import { X, BarChart2, PieChart, TrendingUp, Map, FileSpreadsheet, ChevronRight, Loader2, Download, Compass, Trees } from "lucide-react";
+import { VERDE_LEGEND, type VerdeStats } from "@/lib/verdeCambio";
 import { EXPLORE_INDICATORS, CANOPY_LEGEND, type ExploreIndicator, type LegendItem } from "@/lib/parcelInsights";
 
 interface AnalysisPanelProps {
@@ -26,6 +27,9 @@ interface AnalysisPanelProps {
   canopyActive?: boolean;
   onToggleCanopy?: () => void;
   canopyStats?: { copas: number; totalCopasM2: number; celdas: number; loading: boolean } | null;
+  verdeActive?: boolean;
+  onToggleVerde?: () => void;
+  verdeStats?: VerdeStats | null;
 }
 
 type AnalysisType = "densidad" | "obrasHeat" | "zonas" | "superficie" | "pendiente" | null;
@@ -71,6 +75,9 @@ export default function AnalysisPanel({
   canopyActive = false,
   onToggleCanopy,
   canopyStats = null,
+  verdeActive = false,
+  onToggleVerde,
+  verdeStats = null,
 }: AnalysisPanelProps) {
   const [active, setActive] = useState<AnalysisType>(null);
   const [loading, setLoading] = useState(false);
@@ -231,6 +238,42 @@ export default function AnalysisPanel({
                 <p className="text-[9px] text-muted-foreground/70">
                   Fuente: arbol.shp municipal. Los polígonos van de una copa suelta a arboledas de varias hectáreas. Tocá un árbol de la capa
                   "Arbolado urbano" para ver su superficie y diámetro de copa.
+                </p>
+              </div>
+            )}
+          </AnalysisCard>
+        )}
+
+        {/* Cambio de cobertura verde (Sentinel-2) */}
+        {onToggleVerde && (
+          <AnalysisCard
+            icon={<Trees size={14} className="text-emerald-400" />}
+            title="Cambio de Verde 2019 → 2026"
+            desc="Cobertura verde por manzana, imágenes Sentinel-2 de verano"
+            active={verdeActive}
+            onClick={onToggleVerde}
+            badge={verdeActive ? "Activo" : undefined}
+            badgeColor="text-emerald-400"
+          >
+            {verdeActive && (
+              <div className="mt-2 space-y-2">
+                {verdeStats?.loading ? <LoadingSpinner /> : verdeStats ? (
+                  <div className="space-y-1">
+                    <p className="text-[10px] font-semibold text-muted-foreground">Casco urbano (manzanas ≤ 2 ha)</p>
+                    <StatRow label="Manzanas" value={verdeStats.casco.manzanas.toLocaleString("es-AR")} />
+                    <StatRow label="Verde 2018–19 → 2025–26" value={`${verdeStats.casco.verde19.toFixed(1)} % → ${verdeStats.casco.verde26.toFixed(1)} %`} />
+                    <StatRow label="Con pérdida / ganancia" value={`${verdeStats.casco.perdida} / ${verdeStats.casco.ganancia}`} />
+                    <p className="pt-1 text-[10px] font-semibold text-muted-foreground">Todo el ejido analizado</p>
+                    <StatRow label="Manzanas" value={verdeStats.manzanas.toLocaleString("es-AR")} />
+                    <StatRow label="Verde 2018–19 → 2025–26" value={`${verdeStats.verde19.toFixed(1)} % → ${verdeStats.verde26.toFixed(1)} %`} />
+                    <StatRow label="Con pérdida / ganancia" value={`${verdeStats.perdida} / ${verdeStats.ganancia}`} />
+                  </div>
+                ) : <p className="text-[10px] text-muted-foreground">No se pudieron cargar los datos de cobertura verde.</p>}
+                <LegendList items={VERDE_LEGEND} />
+                <p className="text-[9px] text-muted-foreground/70">
+                  Verde = % de la manzana con NDVI ≥ 0,6 (píxel de 10 m): incluye arbolado, césped regado y huertas. Mediana de 3 escenas
+                  sin nubes por verano (dic 2018 – feb 2019 y ene – mar 2026), de humedad comparable. En quintas y chacras el cambio
+                  refleja cultivos y pasturas, no solo árboles. Fuente: Copernicus Sentinel-2 (ESA).
                 </p>
               </div>
             )}
