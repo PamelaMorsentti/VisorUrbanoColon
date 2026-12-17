@@ -1,6 +1,7 @@
 import { useState, useCallback } from "react";
-import { X, BarChart2, PieChart, TrendingUp, Map, FileSpreadsheet, ChevronRight, Loader2, Download, Compass, Trees } from "lucide-react";
+import { X, BarChart2, PieChart, TrendingUp, Map, FileSpreadsheet, ChevronRight, Loader2, Download, Compass, Trees, Droplets } from "lucide-react";
 import { VERDE_LEGEND, type VerdeStats } from "@/lib/verdeCambio";
+import { IMPERM_LEGEND, type ImpermStats, type ImpermResumen } from "@/lib/impermeabilizacion";
 import { EXPLORE_INDICATORS, CANOPY_LEGEND, type ExploreIndicator, type LegendItem } from "@/lib/parcelInsights";
 
 interface AnalysisPanelProps {
@@ -30,6 +31,9 @@ interface AnalysisPanelProps {
   verdeActive?: boolean;
   onToggleVerde?: () => void;
   verdeStats?: VerdeStats | null;
+  impermActive?: boolean;
+  onToggleImperm?: () => void;
+  impermStats?: ImpermStats | null;
 }
 
 type AnalysisType = "densidad" | "obrasHeat" | "zonas" | "superficie" | "pendiente" | null;
@@ -78,6 +82,9 @@ export default function AnalysisPanel({
   verdeActive = false,
   onToggleVerde,
   verdeStats = null,
+  impermActive = false,
+  onToggleImperm,
+  impermStats = null,
 }: AnalysisPanelProps) {
   const [active, setActive] = useState<AnalysisType>(null);
   const [loading, setLoading] = useState(false);
@@ -275,6 +282,37 @@ export default function AnalysisPanel({
                   sin nubes por verano (dic 2018 – feb 2019 y ene – mar 2026), de humedad comparable. En quintas y chacras el cambio
                   refleja cultivos y pasturas, no solo árboles. En el casco, las manzanas con pérdida fuerte tienen unas 4 veces más
                   obras nuevas por hectárea (2019–2026) que las de ganancia fuerte. Fuente: Copernicus Sentinel-2 (ESA).
+                </p>
+              </div>
+            )}
+          </AnalysisCard>
+        )}
+
+        {/* Impermeabilización del suelo */}
+        {onToggleImperm && (
+          <AnalysisCard
+            icon={<Droplets size={14} className="text-sky-400" />}
+            title="Impermeabilización del Suelo"
+            desc="Superficie sellada estimada por manzana y parcela"
+            active={impermActive}
+            onClick={onToggleImperm}
+            badge={impermActive ? "Activo" : undefined}
+            badgeColor="text-sky-400"
+          >
+            {impermActive && (
+              <div className="mt-2 space-y-2">
+                {impermStats?.loading ? <LoadingSpinner /> : impermStats ? (
+                  <div className="space-y-1">
+                    <ImpermBlock title="Casco urbano (manzanas ≤ 2 ha)" r={impermStats.casco} />
+                    <ImpermBlock title="Todo el ejido analizado" r={impermStats.todo} />
+                  </div>
+                ) : <p className="text-[10px] text-muted-foreground">No se pudieron cargar los datos de impermeabilización.</p>}
+                <LegendList items={IMPERM_LEGEND} />
+                <p className="text-[9px] text-muted-foreground/70">
+                  Sellado = techos (edificaciones del catastro) + superficie sin vegetación fuera de techo (solados, cocheras,
+                  tierra compactada o suelo desnudo), estimada con Sentinel-2 (10 m, verano 2025–26). No incluye calles.
+                  Una copa sobre un patio pavimentado cuenta como verde. C ponderado con techo 0,90, sin vegetación 0,80 y verde 0,20.
+                  El valor de cada parcela está en su ficha.
                 </p>
               </div>
             )}
@@ -557,5 +595,17 @@ function LoadingSpinner() {
       <Loader2 size={14} className="animate-spin text-primary" />
       <span className="text-[10px] text-muted-foreground">Calculando...</span>
     </div>
+  );
+}
+
+function ImpermBlock({ title, r }: { title: string; r: ImpermResumen }) {
+  return (
+    <>
+      <p className="pt-1 text-[10px] font-semibold text-muted-foreground">{title}</p>
+      <StatRow label="Manzanas" value={r.manzanas.toLocaleString("es-AR")} />
+      <StatRow label="Sellado estimado" value={`${(r.techo + r.sinVeg).toFixed(1)} %`} />
+      <StatRow label="Techos / sin veg. / verde" value={`${r.techo.toFixed(0)} / ${r.sinVeg.toFixed(0)} / ${r.verde.toFixed(0)} %`} />
+      <StatRow label="Coef. de escorrentía C" value={r.c.toFixed(2)} />
+    </>
   );
 }
