@@ -39,3 +39,17 @@ detectada, `r` = copa estimada por relleno (en el visor, borde punteado).
 ## Próximos pasos
 - Afinar con imagen RGB de alta resolución actual (ortofoto IGN/provincia o vuelo de dron) y DeepForest.
 - Cargar las detecciones como borrador en el módulo de arbolado (`modulos/arbolado-urbano`) para validación.
+
+## Cambio de cobertura verde 2018–19 → 2025–26 (Sentinel-2)
+```bash
+CURL_CA_BUNDLE=... python3 verde_sentinel2.py manzana.geojson arbolado_detectado.geojson verde_manzana.json
+```
+Genera `public/data/verde_manzana.json` (análisis "Cambio de Verde 2019 → 2026" del panel de Análisis).
+- Sentinel-2 L2A (10 m, gratuito, Copernicus/ESA) leído de las COG públicas de Earth Search (AWS).
+- Mediana de 3 escenas sin nubes por verano: 25/12/2018, 18/02/2019, 28/02/2019 y 12/01/2026, 26/02/2026, 13/03/2026.
+- Se descartó el verano 2017–18 como base: fue de sequía (NDVI mediano del recorte 0,44 contra 0,68 en 2025–26).
+  2018–19 tiene humedad comparable (0,67) y coincide con el final del período del mapa de alturas de copa.
+- Verde = % de píxeles con NDVI ≥ 0,6: no separa árboles de césped regado o huertas. En chacras y quintas el
+  cambio refleja cultivos y pasturas.
+- Resultado: casco urbano (736 manzanas ≤ 2 ha) 32,3 % → 33,0 % de verde; 176 manzanas con pérdida > 4 puntos
+  y 226 con ganancia > 4 puntos.

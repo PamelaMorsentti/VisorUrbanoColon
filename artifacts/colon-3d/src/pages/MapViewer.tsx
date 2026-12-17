@@ -13,6 +13,7 @@ import ZonaPanel from "@/components/ZonaPanel";
 import ZonaLegend from "@/components/ZonaLegend";
 import CadastralSearch from "@/components/CadastralSearch";
 import { getDensityColor } from "@/components/DensidadPanel";
+import { verdeColor, verdeStats, type VerdeData, type VerdeStats } from "@/lib/verdeCambio";
 import ParcelReport, { ReportData, LayerIntersection } from "@/components/ParcelReport";
 import BaseMapSelector, { DARK_BASE } from "@/components/BaseMapSelector";
 import { viaWmsProxy, parseFeatureInfoXml } from "@/lib/wmsProxy";
@@ -1350,6 +1351,9 @@ export default function MapViewer() {
   const [canopyActive, setCanopyActive] = useState(false);
   const [canopyStats, setCanopyStats] = useState<{ copas: number; totalCopasM2: number; celdas: number; loading: boolean } | null>(null);
   const canopyLayerRef = useRef<L.LayerGroup | null>(null);
+  const [verdeActive, setVerdeActive] = useState(false);
+  const [verdeStatsState, setVerdeStatsState] = useState<VerdeStats | null>(null);
+  const verdeLayerRef = useRef<L.GeoJSON | null>(null);
   const initialParcelParamRef = useRef<string | null>(readParcelParam());
   const [reportData, setReportData] = useState<ReportData | null>(null);
   const [loadedSources, setLoadedSources] = useState<Set<string>>(new Set());
@@ -2838,6 +2842,58 @@ export default function MapViewer() {
     return () => { cancelled = true; };
   }, [canopyActive, mapReady, fetchAndCacheLayer]);
 
+  // ── Cambio de cobertura verde 2018–19 → 2025–26 (Sentinel-2, por manzana) ──
+
+  useEffect(() => {
+    const map = leafletMapRef.current;
+    if (verdeLayerRef.current && map) {
+      map.removeLayer(verdeLayerRef.current);
+      verdeLayerRef.current = null;
+    }
+    if (!map || !mapReady || !verdeActive) {
+      setVerdeStatsState(null);
+      return;
+    }
+    let cancelled = false;
+    setVerdeStatsState({ manzanas: 0, perdida: 0, ganancia: 0, verde19: 0, verde26: 0, casco: { manzanas: 0, perdida: 0, ganancia: 0, verde19: 0, verde26: 0 }, loading: true });
+    (async () => {
+      const [manz, res] = await Promise.all([
+        fetchAndCacheLayer("manzana"),
+        fetch(`${BASE_PATH}/data/verde_manzana.json`),
+      ]);
+      if (cancelled) return;
+      if (!manz || !res.ok) { setVerdeStatsState(null); return; }
+      const data: VerdeData = await res.json();
+      if (cancelled) return;
+      const renderer = L.canvas();
+      const layer = L.geoJSON(manz as never, {
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        filter: (f: any) => Boolean(data.manzanas[f?.properties?.NCM]),
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        style: (f: any) => {
+          const v = data.manzanas[f?.properties?.NCM];
+          const c = v ? verdeColor(v.d) : "#e5e7eb";
+          return { renderer, fillColor: c, fillOpacity: 0.7, color: "#374151", weight: 0.4, opacity: 0.6 } as L.PathOptions;
+        },
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        onEachFeature: (f: any, lyr) => {
+          const v = data.manzanas[f?.properties?.NCM];
+          if (!v) return;
+          const sign = v.d > 0 ? "+" : "";
+          lyr.bindTooltip(
+            `<b>Manzana ${f.properties.NCM}</b><br>Verde 2018–19: ${v.v19.toFixed(0)} % · 2025–26: ${v.v26.toFixed(0)} %<br>` +
+            `Cambio: ${sign}${v.d.toFixed(1)} pts<br>Copas detectadas (IA): ${v.arb.toLocaleString("es-AR")}`,
+            { sticky: true },
+          );
+        },
+      });
+      layer.addTo(map);
+      verdeLayerRef.current = layer;
+      setVerdeStatsState(verdeStats(data));
+    })().catch(() => { if (!cancelled) setVerdeStatsState(null); });
+    return () => { cancelled = true; };
+  }, [verdeActive, mapReady, fetchAndCacheLayer]);
+
   const handleToggleLayer = useCallback((layerId: string) => {
     const layerDef = LAYERS.find(l => l.id === layerId);
     if (!layerDef) return;
@@ -3448,6 +3504,9 @@ export default function MapViewer() {
           canopyActive={canopyActive}
           onToggleCanopy={() => setCanopyActive(v => !v)}
           canopyStats={canopyStats}
+          verdeActive={verdeActive}
+          onToggleVerde={() => setVerdeActive(v => !v)}
+          verdeStats={verdeStatsState}
           canRunAnalysis={hasPermission(user?.role ?? "invitado", "canRunAnalysis")}
           basePath={BASE_PATH}
         />
