@@ -14,6 +14,7 @@ import ZonaLegend from "@/components/ZonaLegend";
 import CadastralSearch from "@/components/CadastralSearch";
 import { getDensityColor } from "@/components/DensidadPanel";
 import { verdeColor, verdeStats, type VerdeData, type VerdeStats } from "@/lib/verdeCambio";
+import { loadImpermData, impermColor, impermStats, impermTooltip, sellado, type ImpermStats } from "@/lib/impermeabilizacion";
 import ParcelReport, { ReportData, LayerIntersection } from "@/components/ParcelReport";
 import BaseMapSelector, { DARK_BASE } from "@/components/BaseMapSelector";
 import { viaWmsProxy, parseFeatureInfoXml } from "@/lib/wmsProxy";
@@ -1354,6 +1355,9 @@ export default function MapViewer() {
   const [verdeActive, setVerdeActive] = useState(false);
   const [verdeStatsState, setVerdeStatsState] = useState<VerdeStats | null>(null);
   const verdeLayerRef = useRef<L.GeoJSON | null>(null);
+  const [impermActive, setImpermActive] = useState(false);
+  const [impermStatsState, setImpermStatsState] = useState<ImpermStats | null>(null);
+  const impermLayerRef = useRef<L.GeoJSON | null>(null);
   const initialParcelParamRef = useRef<string | null>(readParcelParam());
   const [reportData, setReportData] = useState<ReportData | null>(null);
   const [loadedSources, setLoadedSources] = useState<Set<string>>(new Set());
@@ -2897,6 +2901,46 @@ export default function MapViewer() {
     return () => { cancelled = true; };
   }, [verdeActive, mapReady, fetchAndCacheLayer]);
 
+  // ── Impermeabilización estimada del suelo (techos del catastro + Sentinel-2) ──
+
+  useEffect(() => {
+    const map = leafletMapRef.current;
+    if (impermLayerRef.current && map) {
+      map.removeLayer(impermLayerRef.current);
+      impermLayerRef.current = null;
+    }
+    if (!map || !mapReady || !impermActive) {
+      setImpermStatsState(null);
+      return;
+    }
+    let cancelled = false;
+    setImpermStatsState({ casco: { manzanas: 0, techo: 0, verde: 0, sinVeg: 0, c: 0 }, todo: { manzanas: 0, techo: 0, verde: 0, sinVeg: 0, c: 0 }, loading: true });
+    (async () => {
+      const [manz, data] = await Promise.all([fetchAndCacheLayer("manzana"), loadImpermData()]);
+      if (cancelled) return;
+      if (!manz || !data) { setImpermStatsState(null); return; }
+      const renderer = L.canvas();
+      const layer = L.geoJSON(manz as never, {
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        filter: (f: any) => Boolean(data.manzanas[f?.properties?.NCM]),
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        style: (f: any) => {
+          const v = data.manzanas[f?.properties?.NCM];
+          return { renderer, fillColor: v ? impermColor(sellado(v)) : "#e5e7eb", fillOpacity: 0.7, color: "#374151", weight: 0.4, opacity: 0.6 } as L.PathOptions;
+        },
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        onEachFeature: (f: any, lyr) => {
+          const v = data.manzanas[f?.properties?.NCM];
+          if (v) lyr.bindTooltip(`<b>Manzana ${f.properties.NCM}</b><br>${impermTooltip(v)}`, { sticky: true });
+        },
+      });
+      layer.addTo(map);
+      impermLayerRef.current = layer;
+      setImpermStatsState(impermStats(data));
+    })().catch(() => { if (!cancelled) setImpermStatsState(null); });
+    return () => { cancelled = true; };
+  }, [impermActive, mapReady, fetchAndCacheLayer]);
+
   const handleToggleLayer = useCallback((layerId: string) => {
     const layerDef = LAYERS.find(l => l.id === layerId);
     if (!layerDef) return;
@@ -3510,6 +3554,9 @@ export default function MapViewer() {
           verdeActive={verdeActive}
           onToggleVerde={() => setVerdeActive(v => !v)}
           verdeStats={verdeStatsState}
+          impermActive={impermActive}
+          onToggleImperm={() => setImpermActive(v => !v)}
+          impermStats={impermStatsState}
           canRunAnalysis={hasPermission(user?.role ?? "invitado", "canRunAnalysis")}
           basePath={BASE_PATH}
         />

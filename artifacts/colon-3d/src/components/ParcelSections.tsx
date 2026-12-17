@@ -1,5 +1,6 @@
-import { useState } from "react";
-import { Link2, Check, Building2, Droplets, Ruler, ChevronDown } from "lucide-react";
+import { useEffect, useState } from "react";
+import { Link2, Check, Building2, Droplets, Ruler, ChevronDown, CloudRain } from "lucide-react";
+import { loadImpermData, sellado, type ImpermValor } from "@/lib/impermeabilizacion";
 import type { ParcelInsight } from "@/lib/parcelInsights";
 import { buildParcelLink } from "@/lib/parcelInsights";
 
@@ -41,6 +42,16 @@ function Row({ label, value }: { label: string; value: React.ReactNode }) {
 
 export default function ParcelSections({ insight, loading }: { insight: ParcelInsight | null; loading: boolean }) {
   const [copied, setCopied] = useState(false);
+  const [imperm, setImperm] = useState<ImpermValor | null | undefined>(undefined);
+  const parcelNcp = insight?.ncp;
+
+  useEffect(() => {
+    let cancelled = false;
+    setImperm(undefined);
+    if (!parcelNcp) return;
+    loadImpermData().then((d) => { if (!cancelled) setImperm(d?.parcelas[parcelNcp] ?? null); });
+    return () => { cancelled = true; };
+  }, [parcelNcp]);
 
   if (loading && !insight) {
     return <div className="px-4 py-2 text-[11px] text-muted-foreground border-b border-border/50">Calculando ficha…</div>;
@@ -137,6 +148,26 @@ export default function ParcelSections({ insight, loading }: { insight: ParcelIn
           </>
         ) : (
           <p className="text-[11px] text-muted-foreground">Sin afectación registrada por cota +10 m.</p>
+        )}
+      </Section>
+
+      <Section icon={<CloudRain size={12} className="text-sky-400" />} title="Impermeabilización estimada" defaultOpen={false}>
+        {imperm === undefined ? (
+          <p className="text-[11px] text-muted-foreground">Cargando…</p>
+        ) : imperm ? (
+          <>
+            <Row label="Sellado estimado" value={`${sellado(imperm).toFixed(0)} %`} />
+            <Row label="Techos" value={`${imperm.t.toFixed(0)} %`} />
+            <Row label="Sin vegetación" value={`${imperm.x.toFixed(0)} % (solados, cocheras, suelo desnudo)`} />
+            <Row label="Verde" value={`${imperm.v.toFixed(0)} %`} />
+            <Row label="Coef. de escorrentía" value={`C ≈ ${imperm.c.toFixed(2)}`} />
+            <p className="text-[10px] text-muted-foreground/70 pt-1">
+              Estimación: techos del catastro + vegetación Sentinel-2 (píxel de 10 m, verano 2025–26). En lotes chicos el
+              valor es aproximado: cada píxel mezcla parcelas vecinas. No reemplaza un relevamiento de solados.
+            </p>
+          </>
+        ) : (
+          <p className="text-[11px] text-muted-foreground">Sin estimación para esta parcela.</p>
         )}
       </Section>
 
