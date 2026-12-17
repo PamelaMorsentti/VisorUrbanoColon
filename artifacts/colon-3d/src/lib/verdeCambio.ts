@@ -10,6 +10,9 @@ export interface VerdeManzana {
   nd19: number;   // NDVI medio 2018–19
   nd26: number;   // NDVI medio 2025–26
   arb: number;    // copas de la capa "Arbolado detectado (IA)" dentro de la manzana
+  ob?: number;    // obras con visado 2019–2026
+  obn?: number;   // de ellas, obra nueva
+  m2?: number;    // m² declarados en esas obras
 }
 
 export interface VerdeData {

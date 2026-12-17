@@ -2882,7 +2882,10 @@ export default function MapViewer() {
           const sign = v.d > 0 ? "+" : "";
           lyr.bindTooltip(
             `<b>Manzana ${f.properties.NCM}</b><br>Verde 2018–19: ${v.v19.toFixed(0)} % · 2025–26: ${v.v26.toFixed(0)} %<br>` +
-            `Cambio: ${sign}${v.d.toFixed(1)} pts<br>Copas detectadas (IA): ${v.arb.toLocaleString("es-AR")}`,
+            `Cambio: ${sign}${v.d.toFixed(1)} pts<br>Copas detectadas (IA): ${v.arb.toLocaleString("es-AR")}` +
+            (v.ob !== undefined
+              ? `<br>Obras visadas 2019–2026: ${v.ob} (${v.obn ?? 0} nuevas, ${(v.m2 ?? 0).toLocaleString("es-AR")} m²)`
+              : ""),
             { sticky: true },
           );
         },

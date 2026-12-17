@@ -273,7 +273,8 @@ export default function AnalysisPanel({
                 <p className="text-[9px] text-muted-foreground/70">
                   Verde = % de la manzana con NDVI ≥ 0,6 (píxel de 10 m): incluye arbolado, césped regado y huertas. Mediana de 3 escenas
                   sin nubes por verano (dic 2018 – feb 2019 y ene – mar 2026), de humedad comparable. En quintas y chacras el cambio
-                  refleja cultivos y pasturas, no solo árboles. Fuente: Copernicus Sentinel-2 (ESA).
+                  refleja cultivos y pasturas, no solo árboles. En el casco, las manzanas con pérdida fuerte tienen unas 4 veces más
+                  obras nuevas por hectárea (2019–2026) que las de ganancia fuerte. Fuente: Copernicus Sentinel-2 (ESA).
                 </p>
               </div>
             )}

@@ -53,3 +53,8 @@ Genera `public/data/verde_manzana.json` (análisis "Cambio de Verde 2019 → 202
   cambio refleja cultivos y pasturas.
 - Resultado: casco urbano (736 manzanas ≤ 2 ha) 32,3 % → 33,0 % de verde; 176 manzanas con pérdida > 4 puntos
   y 226 con ganancia > 4 puntos.
+
+### Cruce con obras visadas 2019–2026 (`verde_obras.py`)
+Casco urbano, obras nuevas por hectárea según el cambio de verde: pérdida fuerte 2,60 · pérdida 1,22 · estable 0,89 ·
+ganancia 0,62 · ganancia fuerte 0,61 (correlación de Spearman −0,22 entre cambio de verde y obras nuevas/ha).
+9 de las 10 manzanas con más pérdida tienen obras registradas en el período.
