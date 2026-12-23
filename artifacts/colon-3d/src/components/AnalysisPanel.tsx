@@ -309,8 +309,9 @@ export default function AnalysisPanel({
                 ) : <p className="text-[10px] text-muted-foreground">No se pudieron cargar los datos de impermeabilización.</p>}
                 <LegendList items={IMPERM_LEGEND} />
                 <p className="text-[9px] text-muted-foreground/70">
-                  Sellado = techos (edificaciones del catastro) + superficie sin vegetación fuera de techo (solados, cocheras,
-                  tierra compactada o suelo desnudo), estimada con Sentinel-2 (10 m, verano 2025–26). No incluye calles.
+                  Sellado = techos cubiertos y semicubiertos del catastro + piletas + superficie sin vegetación (solados,
+                  cocheras, patios abiertos, tierra compactada o suelo desnudo), estimada con Sentinel-2 (10 m, verano 2025–26).
+                  No incluye calles. Para comparar con el suelo absorbente exigido por zona: Explorar Parcelas → Suelo absorbente.
                   Una copa sobre un patio pavimentado cuenta como verde. C ponderado con techo 0,90, sin vegetación 0,80 y verde 0,20.
                   El valor de cada parcela está en su ficha.
                 </p>

@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { Link2, Check, Building2, Droplets, Ruler, ChevronDown, CloudRain } from "lucide-react";
 import { loadImpermData, sellado, type ImpermValor } from "@/lib/impermeabilizacion";
 import type { ParcelInsight } from "@/lib/parcelInsights";
-import { buildParcelLink } from "@/lib/parcelInsights";
+import { buildParcelLink, absorbenteEstado, ABSORBENTE_COLORS } from "@/lib/parcelInsights";
 
 // Secciones de la ficha de parcela (al estilo de Ciudad 3D): normativa,
 // potencial constructivo, inundacion y enlace directo para compartir.
@@ -157,10 +157,21 @@ export default function ParcelSections({ insight, loading }: { insight: ParcelIn
         ) : imperm ? (
           <>
             <Row label="Sellado estimado" value={`${sellado(imperm).toFixed(0)} %`} />
-            <Row label="Techos" value={`${imperm.t.toFixed(0)} %`} />
-            <Row label="Sin vegetación" value={`${imperm.x.toFixed(0)} % (solados, cocheras, suelo desnudo)`} />
+            <Row label="Techos" value={`${imperm.t.toFixed(0)} % (cubiertos y semicubiertos)`} />
+            {imperm.p ? <Row label="Piletas" value={`${imperm.p.toFixed(1)} %`} /> : null}
+            <Row label="Sin vegetación" value={`${imperm.x.toFixed(0)} % (solados, cocheras, patios, suelo desnudo)`} />
             <Row label="Verde" value={`${imperm.v.toFixed(0)} %`} />
             <Row label="Coef. de escorrentía" value={`C ≈ ${imperm.c.toFixed(2)}`} />
+            {insight.absorbenteExigido != null && (() => {
+              const est = absorbenteEstado(imperm.v, imperm.t + (imperm.p ?? 0), insight.absorbenteExigido);
+              const txt = est === "cumple" ? "Cumple (estimado)" : est === "dudoso" ? "Dudoso: depende de si el solado es absorbente" : "No cumple (estimado)";
+              return (
+                <>
+                  <Row label="Suelo absorbente exigido" value={`${insight.absorbenteExigido.toLocaleString("es-AR", { maximumFractionDigits: 1 })} % (zona)`} />
+                  <Row label="Verificación" value={<span style={{ color: ABSORBENTE_COLORS[est] }}>{txt}</span>} />
+                </>
+              );
+            })()}
             <p className="text-[10px] text-muted-foreground/70 pt-1">
               Estimación: techos del catastro + vegetación Sentinel-2 (píxel de 10 m, verano 2025–26). En lotes chicos el
               valor es aproximado: cada píxel mezcla parcelas vecinas. No reemplaza un relevamiento de solados.
