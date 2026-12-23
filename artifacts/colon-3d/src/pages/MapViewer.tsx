@@ -14,6 +14,8 @@ import ZonaLegend from "@/components/ZonaLegend";
 import CadastralSearch from "@/components/CadastralSearch";
 import { getDensityColor } from "@/components/DensidadPanel";
 import { verdeColor, verdeStats, type VerdeData, type VerdeStats } from "@/lib/verdeCambio";
+import { fetchLecturaColon, fetchHistoricoColon, type LecturaRio, type PuntoHistorico } from "@/lib/rioUruguay";
+import { loadCrecidaData, loadCrecidaNiveles, nivelIndex, pctInundado, renderMancha, parcelaColor, type CrecidaStats } from "@/lib/crecida";
 import { loadImpermData, impermColor, impermStats, impermTooltip, sellado, type ImpermStats } from "@/lib/impermeabilizacion";
 import ParcelReport, { ReportData, LayerIntersection } from "@/components/ParcelReport";
 import BaseMapSelector, { DARK_BASE } from "@/components/BaseMapSelector";
@@ -1358,6 +1360,12 @@ export default function MapViewer() {
   const [impermActive, setImpermActive] = useState(false);
   const [impermStatsState, setImpermStatsState] = useState<ImpermStats | null>(null);
   const impermLayerRef = useRef<L.GeoJSON | null>(null);
+  const [crecidaActive, setCrecidaActive] = useState(false);
+  const [crecidaNivel, setCrecidaNivel] = useState<number | null>(null);
+  const [crecidaLectura, setCrecidaLectura] = useState<LecturaRio | null | undefined>(undefined);
+  const [crecidaHistorico, setCrecidaHistorico] = useState<PuntoHistorico[]>([]);
+  const [crecidaStats, setCrecidaStats] = useState<CrecidaStats | null>(null);
+  const crecidaLayerRef = useRef<L.LayerGroup | null>(null);
   const initialParcelParamRef = useRef<string | null>(readParcelParam());
   const [reportData, setReportData] = useState<ReportData | null>(null);
   const [loadedSources, setLoadedSources] = useState<Set<string>>(new Set());
@@ -2945,6 +2953,77 @@ export default function MapViewer() {
     return () => { cancelled = true; };
   }, [impermActive, mapReady, fetchAndCacheLayer]);
 
+  // ── Crecida del río Uruguay: lectura de Prefectura + simulación por altura del hidrómetro ──
+
+  useEffect(() => {
+    if (!crecidaActive || crecidaLectura !== undefined) return;
+    let cancelled = false;
+    fetchLecturaColon()
+      .then((l) => {
+        if (cancelled) return;
+        setCrecidaLectura(l);
+        setCrecidaNivel((n) => n ?? (l ? Math.round(l.altura * 10) / 10 : 7.1));
+      })
+      .catch(() => { if (!cancelled) { setCrecidaLectura(null); setCrecidaNivel((n) => n ?? 7.1); } });
+    fetchHistoricoColon().then((h) => { if (!cancelled) setCrecidaHistorico(h); }).catch(() => {});
+    return () => { cancelled = true; };
+  }, [crecidaActive, crecidaLectura]);
+
+  useEffect(() => {
+    const map = leafletMapRef.current;
+    if (crecidaLayerRef.current && map) {
+      map.removeLayer(crecidaLayerRef.current);
+      crecidaLayerRef.current = null;
+    }
+    if (!map || !mapReady || !crecidaActive || crecidaNivel == null) {
+      if (!crecidaActive) setCrecidaStats(null);
+      return;
+    }
+    let cancelled = false;
+    setCrecidaStats((s) => s ?? { parcelas: 0, mitad: 0, manzanas: 0, loading: true });
+    const timer = window.setTimeout(async () => {
+      try {
+        const [data, niveles, parcels] = await Promise.all([loadCrecidaData(), loadCrecidaNiveles(), fetchAndCacheLayer("parcela")]);
+        if (cancelled) return;
+        if (!data || !niveles || !parcels) { setCrecidaStats(null); return; }
+        const k = nivelIndex(crecidaNivel);
+        const group = L.layerGroup();
+        const url = renderMancha(niveles, k);
+        if (url) L.imageOverlay(url, data.meta.png_bounds as L.LatLngBoundsExpression, { opacity: 1, interactive: false }).addTo(group);
+        const renderer = L.canvas();
+        let n = 0, mitad = 0;
+        const feats = parcels.features
+          // eslint-disable-next-line @typescript-eslint/no-explicit-any
+          .filter((f: any) => {
+            const pct = pctInundado(data.parcelas[String(f?.properties?.NCP)], k);
+            if (pct > 0) { n++; if (pct >= 50) mitad++; }
+            return pct > 0;
+          });
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        L.geoJSON({ type: "FeatureCollection", features: feats } as any, {
+          // eslint-disable-next-line @typescript-eslint/no-explicit-any
+          style: (f: any) => {
+            const c = parcelaColor(pctInundado(data.parcelas[String(f?.properties?.NCP)], k)) ?? "#fde047";
+            return { renderer, fillColor: c, fillOpacity: 0.2, color: c, weight: 1.2, opacity: 0.9 } as L.PathOptions;
+          },
+          // eslint-disable-next-line @typescript-eslint/no-explicit-any
+          onEachFeature: (f: any, lyr) => {
+            const pct = pctInundado(data.parcelas[String(f?.properties?.NCP)], k);
+            lyr.bindTooltip(`<b>Parcela ${f.properties.NCP}</b><br>${pct} % bajo agua con el río a ${crecidaNivel.toFixed(1)} m`, { sticky: true });
+          },
+        }).addTo(group);
+        const manz = Object.values(data.manzanas).filter((r) => pctInundado(r, k) > 0).length;
+        if (cancelled) return;
+        group.addTo(map);
+        crecidaLayerRef.current = group;
+        setCrecidaStats({ parcelas: n, mitad, manzanas: manz, loading: false });
+      } catch {
+        if (!cancelled) setCrecidaStats(null);
+      }
+    }, 150);
+    return () => { cancelled = true; window.clearTimeout(timer); };
+  }, [crecidaActive, crecidaNivel, mapReady, fetchAndCacheLayer]);
+
   const handleToggleLayer = useCallback((layerId: string) => {
     const layerDef = LAYERS.find(l => l.id === layerId);
     if (!layerDef) return;
@@ -3561,6 +3640,13 @@ export default function MapViewer() {
           impermActive={impermActive}
           onToggleImperm={() => setImpermActive(v => !v)}
           impermStats={impermStatsState}
+          crecidaActive={crecidaActive}
+          onToggleCrecida={() => setCrecidaActive(v => !v)}
+          crecidaNivel={crecidaNivel}
+          onCrecidaNivel={setCrecidaNivel}
+          crecidaLectura={crecidaLectura}
+          crecidaHistorico={crecidaHistorico}
+          crecidaStats={crecidaStats}
           canRunAnalysis={hasPermission(user?.role ?? "invitado", "canRunAnalysis")}
           basePath={BASE_PATH}
         />
