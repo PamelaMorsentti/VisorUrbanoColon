@@ -5,7 +5,8 @@ import type { LegendItem } from "@/lib/parcelInsights";
 
 export interface ImpermValor {
   s: number;  // m² analizados (sin agua)
-  t: number;  // % techo
+  t: number;  // % techo (cubiertos y semicubiertos del catastro)
+  p?: number; // % pileta
   v: number;  // % verde
   x: number;  // % sin vegetación fuera de techo (solados, cocheras, tierra compactada, suelo desnudo)
   c: number;  // coeficiente de escorrentía ponderado
@@ -30,7 +31,7 @@ export function loadImpermData(): Promise<ImpermData | null> {
   return cache;
 }
 
-export const sellado = (v: ImpermValor) => v.t + v.x;
+export const sellado = (v: ImpermValor) => v.t + (v.p ?? 0) + v.x;
 
 export const IMPERM_LEGEND: LegendItem[] = [
   { color: "#15803d", label: "< 30 % sellado" },
@@ -69,7 +70,7 @@ export function impermStats(d: ImpermData): ImpermStats {
 export function impermTooltip(v: ImpermValor): string {
   return (
     `Sellado estimado: ${sellado(v).toFixed(0)} %<br>` +
-    `Techos ${v.t.toFixed(0)} % · Sin vegetación ${v.x.toFixed(0)} % · Verde ${v.v.toFixed(0)} %<br>` +
+    `Techos ${v.t.toFixed(0)} %${v.p ? ` · Piletas ${v.p.toFixed(1)} %` : ""} · Sin vegetación ${v.x.toFixed(0)} % · Verde ${v.v.toFixed(0)} %<br>` +
     `Coef. de escorrentía C ≈ ${v.c.toFixed(2)} · ${Math.round(v.s).toLocaleString("es-AR")} m²`
   );
 }

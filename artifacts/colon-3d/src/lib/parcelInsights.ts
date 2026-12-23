@@ -27,6 +27,14 @@ export interface ZonaResumen {
   fotMax: number | null;
   fotMin: number | null;
   fosMax: number | null;
+  /** Suelo absorbente exigido (% de la superficie del lote), Ord. 130 / 02-25. */
+  absorbente: number | null;
+}
+
+function parsePct(v: string | undefined | null): number | null {
+  if (!v) return null;
+  const m = String(v).replace(",", ".").match(/\d+(\.\d+)?/);
+  return m ? Number(m[0]) : null;
 }
 
 export function getZonaResumen(zona: string | null): ZonaResumen | null {
@@ -40,6 +48,10 @@ export function getZonaResumen(zona: string | null): ZonaResumen | null {
     fotMax: fots.length ? Math.max(...fots) : null,
     fotMin: fots.length ? Math.min(...fots) : null,
     fosMax: foss.length ? Math.max(...foss) : null,
+    absorbente: (() => {
+      const a = categorias.map(c => parsePct(c.sueloAbsorbente)).filter((n): n is number => n != null);
+      return a.length ? Math.max(...a) : null;
+    })(),
   };
 }
 
@@ -98,6 +110,8 @@ export interface ParcelInsight {
   fotAplicacion: number | null;
   /** m² edificables máximos = superficie x FOT de aplicación */
   potencialM2: number | null;
+  /** Suelo absorbente exigido (%), ponderado por frentes si corresponde. */
+  absorbenteExigido: number | null;
   inundacion: { afectacion: string; ratio: number | null } | null;
 }
 
@@ -109,10 +123,18 @@ function catCoef(z: ZonaResumen, categoria: string, campo: "fot" | "fos"): numbe
 }
 
 /** Promedio ponderado por longitud de frente (Ord. 130 t.o., lotes en esquina / pasantes). */
-export function weightedIndicators(weights: Map<string, number>): { ponderado: IndicadorPonderado[] | null; fotAplicacion: number | null; zonas: ZonaResumen[] } {
+export function weightedIndicators(weights: Map<string, number>): { ponderado: IndicadorPonderado[] | null; fotAplicacion: number | null; absorbente: number | null; zonas: ZonaResumen[] } {
   const zonas = Array.from(weights.keys()).map(z => getZonaResumen(z)).filter((z): z is ZonaResumen => z != null);
-  if (!zonas.length) return { ponderado: null, fotAplicacion: null, zonas };
-  if (zonas.length === 1) return { ponderado: null, fotAplicacion: zonas[0].fotMax, zonas };
+  if (!zonas.length) return { ponderado: null, fotAplicacion: null, absorbente: null, zonas };
+  if (zonas.length === 1) return { ponderado: null, fotAplicacion: zonas[0].fotMax, absorbente: zonas[0].absorbente, zonas };
+  // Suelo absorbente ponderado por longitud de frente, igual que FOS/FOT.
+  let absAcc = 0, absW = 0;
+  for (const z of zonas) {
+    if (z.absorbente == null) continue;
+    const w = weights.get(z.zona) ?? 0;
+    absAcc += z.absorbente * w; absW += w;
+  }
+  const absorbente = absW > 0 ? absAcc / absW : null;
   const total = Array.from(weights.values()).reduce((a, b) => a + b, 0) || 1;
   const cats = Array.from(new Set(zonas.flatMap(z => z.categorias.map(c => c.categoria ?? "")))).filter(Boolean).sort();
   const pond = (cat: string | null, campo: "fot" | "fos") => {
@@ -128,7 +150,7 @@ export function weightedIndicators(weights: Map<string, number>): { ponderado: I
   void total;
   const ponderado = (cats.length ? cats : [""]).map(cat => ({ categoria: cat || "—", fos: pond(cat || null, "fos"), fot: pond(cat || null, "fot") }));
   const fots = ponderado.map(p => p.fot).filter((n): n is number => n != null);
-  return { ponderado, fotAplicacion: fots.length ? Math.max(...fots) : null, zonas };
+  return { ponderado, fotAplicacion: fots.length ? Math.max(...fots) : null, absorbente, zonas };
 }
 
 export function buildParcelInsight(
@@ -140,7 +162,7 @@ export function buildParcelInsight(
   const areaRaw = Number(props.AREA);
   const areaM2 = Number.isFinite(areaRaw) && areaRaw > 0 ? areaRaw : null;
   const zona = getZonaResumen(zonaName);
-  const { ponderado, fotAplicacion, zonas } = weightedIndicators(frontageWeights(frentes, zonaName));
+  const { ponderado, fotAplicacion, absorbente, zonas } = weightedIndicators(frontageWeights(frentes, zonaName));
   const potencialM2 = areaM2 != null && fotAplicacion != null ? areaM2 * fotAplicacion : null;
   const ratioRaw = inundacion ? Number(inundacion.inund_ratio) : NaN;
   return {
@@ -152,6 +174,7 @@ export function buildParcelInsight(
     areaM2,
     fotAplicacion,
     potencialM2,
+    absorbenteExigido: absorbente ?? zona?.absorbente ?? null,
     inundacion: inundacion
       ? {
           afectacion: String(inundacion.inund_afectacion ?? "sin dato"),
@@ -163,7 +186,7 @@ export function buildParcelInsight(
 
 // ─── Explorar: pintar parcelas por indicador ──────────────────────────────────
 
-export type ExploreIndicator = "zona" | "fot" | "potencial" | "superficie" | "inundacion";
+export type ExploreIndicator = "zona" | "fot" | "potencial" | "superficie" | "inundacion" | "absorbente";
 
 export const EXPLORE_INDICATORS: Array<{ id: ExploreIndicator; label: string; desc: string }> = [
   { id: "zona", label: "Zona", desc: "Zona urbanística (Ord. 130/22)" },
@@ -171,7 +194,36 @@ export const EXPLORE_INDICATORS: Array<{ id: ExploreIndicator; label: string; de
   { id: "potencial", label: "m² edificables", desc: "Superficie × FOT máximo" },
   { id: "superficie", label: "Superficie", desc: "Superficie de la parcela" },
   { id: "inundacion", label: "Inundación", desc: "Afectación por cota +10 m" },
+  { id: "absorbente", label: "Suelo absorbente", desc: "Estimado vs. exigido por zona" },
 ];
+
+// ─── Suelo absorbente: estimado (impermeabilización) vs. exigido por zona ─────
+
+export type AbsorbenteEstado = "cumple" | "dudoso" | "no_cumple";
+
+/** Mínimo de 1 punto de tolerancia: la estimación es aproximada. */
+export function absorbenteEstado(
+  verdePct: number, selladoSeguroPct: number, exigidoPct: number,
+): AbsorbenteEstado {
+  if (verdePct >= exigidoPct) return "cumple";
+  // Lo que no es techo ni pileta podría ser absorbente (tierra, ripio, patio con césped bajo copas):
+  if (100 - selladoSeguroPct >= exigidoPct) return "dudoso";
+  return "no_cumple";
+}
+
+export const ABSORBENTE_COLORS: Record<AbsorbenteEstado, string> = {
+  cumple: "#22c55e",
+  dudoso: "#f59e0b",
+  no_cumple: "#ef4444",
+};
+
+export const ABSORBENTE_LABELS: Record<AbsorbenteEstado, string> = {
+  cumple: "Cumple",
+  dudoso: "Dudoso (depende del solado)",
+  no_cumple: "No cumple",
+};
+
+export interface ImpermLike { t: number; v: number; x: number; p?: number }
 
 export interface LegendItem { color: string; label: string }
 
@@ -221,6 +273,8 @@ export interface ParcelZoning {
   mixta: boolean;
   etiqueta: string | null;
   fotAplicacion: number | null;
+  /** Suelo absorbente exigido (%), ponderado por frentes. */
+  absorbente: number | null;
 }
 
 export const MIXED_ZONE_COLOR = "#c084fc";
@@ -231,6 +285,7 @@ export function computeExplore(
   zoningOf: (index: number) => ParcelZoning,
   inundacionByNcp: Map<string, Record<string, unknown>>,
   zonaColor: (zona: string) => string,
+  impermByNcp?: Record<string, ImpermLike> | null,
 ): ExploreResult {
   const feats = parcels.features;
   const area = (i: number) => {
@@ -274,6 +329,29 @@ export function computeExplore(
         { color: palette.parcial, label: "Afectación parcial" },
       ],
       note: "Parcelas con terreno bajo la cota +10 m (curvas de nivel municipales).",
+    };
+  }
+
+  if (indicator === "absorbente") {
+    const counts: Record<AbsorbenteEstado, number> = { cumple: 0, dudoso: 0, no_cumple: 0 };
+    const colorByIndex = feats.map((f, i) => {
+      const ncp = f.properties?.NCP != null ? String(f.properties.NCP) : "";
+      const v = impermByNcp?.[ncp];
+      const exig = zoningOf(i).absorbente;
+      if (!v || exig == null) return null;
+      const est = absorbenteEstado(v.v, v.t + (v.p ?? 0), exig);
+      counts[est]++;
+      return ABSORBENTE_COLORS[est];
+    });
+    return {
+      colorByIndex,
+      // Cumple: verde estimado ≥ exigido. Dudoso: el verde no alcanza, pero lo que no es techo ni pileta sí
+      // (puede ser tierra o un patio absorbente). No cumple: techos + piletas dejan menos libre que lo exigido.
+      legend: (Object.keys(counts) as AbsorbenteEstado[]).map((k) => ({
+        color: ABSORBENTE_COLORS[k],
+        label: `${ABSORBENTE_LABELS[k]} (${counts[k].toLocaleString("es-AR")})`,
+      })),
+      note: "Cumple: verde estimado ≥ exigido. Dudoso: el verde no alcanza, pero lo libre de techos y piletas sí (depende de si el solado es absorbente). No cumple: techos y piletas solos superan lo permitido. Exigido: suelo absorbente de la zona (Ord. 130/22 y 02/25), ponderado por frentes en esquinas y pasantes. Estimado: verde de la impermeabilización (techos del catastro + Sentinel-2 10 m). Orientativo: no reemplaza la verificación en plano ni el relevamiento.",
     };
   }
 

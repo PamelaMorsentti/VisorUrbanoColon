@@ -35,7 +35,7 @@ import { ZONA_NORMAS } from "@/lib/zonaData";
 import {
   buildParcelInsight, readParcelParam, writeParcelParam, computeExplore, crownMetrics,
   computeCanopyGrid, canopyColor,
-  weightedIndicators,
+  weightedIndicators, getZonaResumen,
   type ParcelInsight, type ExploreIndicator, type LegendItem, type ParcelZoning,
 } from "@/lib/parcelInsights";
 import { buildStreetIndex, detectFrontages, frontageWeights, type StreetIndex } from "@/lib/zoneFrontage";
@@ -2759,18 +2759,21 @@ export default function MapViewer() {
             ? detectFrontages(ring, streets, (lng, lat) => resolveZonaNameAtPoint(zonas, lng, lat), zona)
             : [];
           const weights = frontageWeights(frentes, zona);
-          const { fotAplicacion } = weightedIndicators(weights);
+          const { fotAplicacion, absorbente } = weightedIndicators(weights);
           const zonasAplic = Array.from(weights.keys());
           return {
             zona: zonasAplic.length === 1 ? zonasAplic[0] : zona,
             mixta: zonasAplic.length > 1,
             etiqueta: zonasAplic.join(" + ") || null,
             fotAplicacion,
+            absorbente: absorbente ?? (zona ? getZonaResumen(zona)?.absorbente ?? null : null),
           };
         });
       }
       const zonaArr = exploreZonaCacheRef.current ?? [];
-      const sinZona: ParcelZoning = { zona: null, mixta: false, etiqueta: null, fotAplicacion: null };
+      const sinZona: ParcelZoning = { zona: null, mixta: false, etiqueta: null, fotAplicacion: null, absorbente: null };
+      const imperm = exploreIndicator === "absorbente" ? await loadImpermData() : null;
+      if (cancelled) return;
       const inundMap = new Map<string, Record<string, unknown>>();
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       inund?.features.forEach((f: any) => {
@@ -2779,6 +2782,7 @@ export default function MapViewer() {
       const res = computeExplore(
         exploreIndicator, parcels, (i) => zonaArr[i] ?? sinZona, inundMap,
         (z) => ZONA_COLORS[z] || ZONA_COLORS[""],
+        imperm?.parcelas ?? null,
       );
       const features = parcels.features
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
