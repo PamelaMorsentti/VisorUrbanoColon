@@ -7,6 +7,13 @@
 
 # Intermediario para consultas WMS GetFeatureInfo (evita el bloqueo CORS).
 # Debe ir ANTES de la regla general "/*". Lista sincronizada con src/lib/wmsProxy.ts
+# Alturas de los ríos de la Prefectura Naval Argentina (tabla pública, sin CORS): ver src/lib/rioUruguay.ts
+[[redirects]]
+  from = "/prefectura-alturas/*"
+  to = "https://contenidosweb.prefecturanaval.gob.ar/alturas/:splat"
+  status = 200
+  force = true
+
 [[redirects]]
   from = "/wms-proxy/ideer/*"
   to = "https://geoservicios.entrerios.gov.ar/:splat"

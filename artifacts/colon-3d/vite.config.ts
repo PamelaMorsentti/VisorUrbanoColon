@@ -39,6 +39,12 @@ export default defineConfig({
         target: "http://localhost:5180",
         changeOrigin: true,
       },
+      // Alturas de los ríos de la Prefectura (igual que netlify.toml): ver src/lib/rioUruguay.ts
+      "/prefectura-alturas": {
+        target: "https://contenidosweb.prefecturanaval.gob.ar",
+        changeOrigin: true,
+        rewrite: (p: string) => p.replace(/^\/prefectura-alturas/, "/alturas"),
+      },
       // Intermediario WMS (igual que netlify.toml): ver src/lib/wmsProxy.ts
       "/wms-proxy/ideer": {
         target: "https://geoservicios.entrerios.gov.ar",

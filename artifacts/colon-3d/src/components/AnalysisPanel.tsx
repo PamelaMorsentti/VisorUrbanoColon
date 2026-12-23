@@ -1,6 +1,8 @@
 import { useState, useCallback } from "react";
-import { X, BarChart2, PieChart, TrendingUp, Map, FileSpreadsheet, ChevronRight, Loader2, Download, Compass, Trees, Droplets } from "lucide-react";
+import { X, BarChart2, PieChart, TrendingUp, Map, FileSpreadsheet, ChevronRight, Loader2, Download, Compass, Trees, Droplets, Waves } from "lucide-react";
 import { VERDE_LEGEND, type VerdeStats } from "@/lib/verdeCambio";
+import { CRECIDA_LEGEND, NIVEL_MIN, NIVEL_MAX, type CrecidaStats } from "@/lib/crecida";
+import { NIVEL_ALERTA, NIVEL_EVACUACION, NIVEL_RECORD, cotaIgn, type LecturaRio, type PuntoHistorico } from "@/lib/rioUruguay";
 import { IMPERM_LEGEND, type ImpermStats, type ImpermResumen } from "@/lib/impermeabilizacion";
 import { EXPLORE_INDICATORS, CANOPY_LEGEND, type ExploreIndicator, type LegendItem } from "@/lib/parcelInsights";
 
@@ -34,6 +36,13 @@ interface AnalysisPanelProps {
   impermActive?: boolean;
   onToggleImperm?: () => void;
   impermStats?: ImpermStats | null;
+  crecidaActive?: boolean;
+  onToggleCrecida?: () => void;
+  crecidaNivel?: number | null;
+  onCrecidaNivel?: (n: number) => void;
+  crecidaLectura?: LecturaRio | null;
+  crecidaHistorico?: PuntoHistorico[];
+  crecidaStats?: CrecidaStats | null;
 }
 
 type AnalysisType = "densidad" | "obrasHeat" | "zonas" | "superficie" | "pendiente" | null;
@@ -85,6 +94,13 @@ export default function AnalysisPanel({
   impermActive = false,
   onToggleImperm,
   impermStats = null,
+  crecidaActive = false,
+  onToggleCrecida,
+  crecidaNivel = null,
+  onCrecidaNivel,
+  crecidaLectura,
+  crecidaHistorico = [],
+  crecidaStats = null,
 }: AnalysisPanelProps) {
   const [active, setActive] = useState<AnalysisType>(null);
   const [loading, setLoading] = useState(false);
@@ -282,6 +298,87 @@ export default function AnalysisPanel({
                   sin nubes por verano (dic 2018 – feb 2019 y ene – mar 2026), de humedad comparable. En quintas y chacras el cambio
                   refleja cultivos y pasturas, no solo árboles. En el casco, las manzanas con pérdida fuerte tienen unas 4 veces más
                   obras nuevas por hectárea (2019–2026) que las de ganancia fuerte. Fuente: Copernicus Sentinel-2 (ESA).
+                </p>
+              </div>
+            )}
+          </AnalysisCard>
+        )}
+
+        {/* Crecida del río Uruguay */}
+        {onToggleCrecida && (
+          <AnalysisCard
+            icon={<Waves size={14} className="text-blue-400" />}
+            title="Crecida del Río Uruguay"
+            desc="Altura en Colón (Prefectura) y simulación de zonas bajo agua"
+            active={crecidaActive}
+            onClick={onToggleCrecida}
+            badge={crecidaActive ? "Activo" : undefined}
+            badgeColor="text-blue-400"
+          >
+            {crecidaActive && (
+              <div className="mt-2 space-y-2" onClick={(e) => e.stopPropagation()}>
+                {crecidaLectura === undefined ? <LoadingSpinner /> : crecidaLectura ? (
+                  <div className="space-y-1">
+                    <StatRow label="Altura actual (Prefectura)" value={`${crecidaLectura.altura.toFixed(2)} m`} />
+                    <StatRow label="Variación / estado" value={`${crecidaLectura.variacion != null ? (crecidaLectura.variacion > 0 ? "+" : "") + crecidaLectura.variacion.toFixed(2) + " m" : "—"} · ${crecidaLectura.estado ?? "—"}`} />
+                    <StatRow label="Lectura" value={crecidaLectura.fecha ?? "—"} />
+                    <StatRow label="Cota del agua (IGN)" value={`${cotaIgn(crecidaLectura.altura).toFixed(2)} m`} />
+                    {crecidaHistorico.length > 1 && (() => {
+                      const max = crecidaHistorico.reduce((m, p) => (p.altura > m.altura ? p : m), crecidaHistorico[0]);
+                      const ult = crecidaHistorico[crecidaHistorico.length - 1];
+                      return (
+                        <>
+                          <StatRow label="Máx. últimos 12 meses" value={`${max.altura.toFixed(2)} m (${max.fecha.slice(0, 10).split("-").reverse().join("/")})`} />
+                          <p className="text-[10px] text-muted-foreground">
+                            Histórico Prefectura hasta {ult.fecha.slice(0, 10).split("-").reverse().join("/")}:{" "}
+                            {crecidaHistorico.slice(-6).map((p) => p.altura.toFixed(2)).join(" → ")} m
+                          </p>
+                        </>
+                      );
+                    })()}
+                  </div>
+                ) : (
+                  <p className="text-[10px] text-muted-foreground">No se pudo leer la altura de Prefectura. La simulación sigue disponible.</p>
+                )}
+                {crecidaNivel != null && onCrecidaNivel && (
+                  <div className="space-y-1.5 pt-1">
+                    <div className="flex items-center justify-between text-[11px]">
+                      <span className="text-muted-foreground">Simular altura del hidrómetro</span>
+                      <span className="font-semibold text-foreground">{crecidaNivel.toFixed(1)} m · cota {cotaIgn(crecidaNivel).toFixed(2)} IGN</span>
+                    </div>
+                    <input
+                      type="range" min={NIVEL_MIN} max={NIVEL_MAX} step={0.1} value={crecidaNivel}
+                      onChange={(e) => onCrecidaNivel(Number(e.target.value))}
+                      className="w-full accent-blue-500" aria-label="Altura del río en Colón"
+                    />
+                    <div className="flex flex-wrap gap-1">
+                      {[
+                        ...(crecidaLectura ? [{ l: "Actual", v: crecidaLectura.altura }] : []),
+                        { l: `Alerta ${NIVEL_ALERTA.toFixed(2)}`, v: NIVEL_ALERTA },
+                        { l: `Evacuación ${NIVEL_EVACUACION.toFixed(2)}`, v: NIVEL_EVACUACION },
+                        { l: `Récord ${NIVEL_RECORD.toFixed(2)}`, v: NIVEL_RECORD },
+                      ].map((b) => (
+                        <button key={b.l} type="button" onClick={() => onCrecidaNivel(Math.round(b.v * 10) / 10)}
+                          className="px-2 py-0.5 text-[10px] rounded border border-border text-muted-foreground hover:text-foreground hover:border-blue-400/60">
+                          {b.l}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )}
+                {crecidaStats?.loading ? <LoadingSpinner /> : crecidaStats ? (
+                  <div className="space-y-1">
+                    <StatRow label="Parcelas con agua" value={crecidaStats.parcelas.toLocaleString("es-AR")} />
+                    <StatRow label="Parcelas ≥ 50 % bajo agua" value={crecidaStats.mitad.toLocaleString("es-AR")} />
+                    <StatRow label="Manzanas con agua" value={crecidaStats.manzanas.toLocaleString("es-AR")} />
+                  </div>
+                ) : null}
+                <LegendList items={CRECIDA_LEGEND} />
+                <p className="text-[9px] text-muted-foreground/70">
+                  Altura: Prefectura Naval Argentina (registro sin validar; no reemplaza los avisos oficiales de Prefectura,
+                  INA o Defensa Civil). Simulación: terreno por debajo de la cota del agua y conectado al río, con un modelo de
+                  terreno de 5 m armado con las curvas de nivel municipales; cero de la escala de Colón −0,26 m IGN (INA-CARU 2019).
+                  No considera defensas, desagües ni la dinámica de la crecida; en los fondos de arroyos puede sobrestimar.
                 </p>
               </div>
             )}
