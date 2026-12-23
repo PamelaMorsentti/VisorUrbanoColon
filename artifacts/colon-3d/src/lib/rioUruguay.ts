@@ -8,7 +8,7 @@ export const COLON_ESTACION_ID = "710";
 export const CERO_ESCALA_IGN = -0.26;
 export const NIVEL_ALERTA = 7.1;
 export const NIVEL_EVACUACION = 7.9;
-/** Máxima registrada desde 1980 (serie INA/Prefectura). */
+/** Máxima registrada desde 1980 (serie INA/Prefectura): crecida de dic. 2015 – ene. 2016. */
 export const NIVEL_RECORD = 10.41;
 
 export interface LecturaRio {

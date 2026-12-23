@@ -356,7 +356,7 @@ export default function AnalysisPanel({
                         ...(crecidaLectura ? [{ l: "Actual", v: crecidaLectura.altura }] : []),
                         { l: `Alerta ${NIVEL_ALERTA.toFixed(2)}`, v: NIVEL_ALERTA },
                         { l: `Evacuación ${NIVEL_EVACUACION.toFixed(2)}`, v: NIVEL_EVACUACION },
-                        { l: `Récord ${NIVEL_RECORD.toFixed(2)}`, v: NIVEL_RECORD },
+                        { l: `Récord ${NIVEL_RECORD.toFixed(2)} (ene. 2016)`, v: NIVEL_RECORD },
                       ].map((b) => (
                         <button key={b.l} type="button" onClick={() => onCrecidaNivel(Math.round(b.v * 10) / 10)}
                           className="px-2 py-0.5 text-[10px] rounded border border-border text-muted-foreground hover:text-foreground hover:border-blue-400/60">
@@ -377,7 +377,7 @@ export default function AnalysisPanel({
                 <p className="text-[9px] text-muted-foreground/70">
                   Altura: Prefectura Naval Argentina (registro sin validar; no reemplaza los avisos oficiales de Prefectura,
                   INA o Defensa Civil). Simulación: terreno por debajo de la cota del agua y conectado al río, con un modelo de
-                  terreno de 5 m armado con las curvas de nivel municipales; cero de la escala de Colón −0,26 m IGN (INA-CARU 2019).
+                  terreno de 5 m armado con las curvas de nivel municipales y completado con el MDE 30 m del IGN; cero de la escala de Colón −0,26 m IGN (INA-CARU 2019).
                   No considera defensas, desagües ni la dinámica de la crecida; en los fondos de arroyos puede sobrestimar.
                 </p>
               </div>
