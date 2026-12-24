@@ -10,6 +10,8 @@ export const NIVEL_ALERTA = 7.1;
 export const NIVEL_EVACUACION = 7.9;
 /** Máxima registrada desde 1980 (serie INA/Prefectura): crecida de dic. 2015 – ene. 2016. */
 export const NIVEL_RECORD = 10.41;
+/** Crecida de 2009: 10,20 m el 03/12/2009 a las 12 h (informe de Prefectura Colón; evacuación del 22/11 al 14/12). */
+export const NIVEL_2009 = 10.2;
 
 export interface LecturaRio {
   altura: number;

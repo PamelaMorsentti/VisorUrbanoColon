@@ -23,3 +23,18 @@ cada 0,1 m) y `public/data/crecida_nivel.png` (primer nivel que inunda cada celd
 **Altura en vivo** (`src/lib/rioUruguay.ts`): tabla pública de la Prefectura Naval Argentina
 (contenidosweb.prefecturanaval.gob.ar/alturas, estación 710) por el intermediario `/prefectura-alturas`
 (netlify.toml y vite.config.ts). Registro sin validar; alerta 7,10 m y evacuación 7,90 m según Prefectura.
+
+## Contraste con la crecida de 2009
+Informe de Prefectura Colón (2009): crecida desde el 22/11/2009 (7,90 m, etapa evacuación) hasta el 14/12/2009;
+altura máxima **10,20 m a las 12:00 del 03/12/2009**. Máximas mensuales 2009: sep. 5,88 · oct. 4,69 · nov. 9,86 ·
+dic. 10,20 (mín. dic. 3,36); ene. 2010: 5,75 m.
+
+Capa `registro_crecida_2009.geojson`: 4 esquinas fotografiadas el 04/12/2009 por la Dirección de Obras Privadas
+(carpeta "Marcación de Cota 10"; las fotos no se publican). Resultado con 10,2 m:
+- Alem y Río Iguazú (terreno 9,77 m IGN): agua en la foto, agua en la simulación ✔
+- Bernard y Vieytes (9,28 m): seco en la foto y en la simulación ✔
+- Hernández y Evita (10,02 m) y Evita y Vieytes (8,99 m): agua en la esquina o a pocos metros; la simulación deja el
+  agua a ~170–180 m y recién inunda con 10,3 m ✘. El bajo está detrás de un umbral de ~10,0 m IGN; en 2009 se llenó en
+  parte (Bernard y Vieytes, a 9,28 m, quedó seco), probablemente por los desagües pluviales.
+- Las fotos IMG_4247–4411 tienen fecha de cámara 30/12/2009 pero muestran calles navegables, incompatible con la
+  máxima de diciembre después del pico: la fecha de esa cámara probablemente esté mal.

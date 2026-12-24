@@ -813,6 +813,11 @@ function getPointLayer(layerId: string, latlng: L.LatLng, feature?: { properties
       dashArray: estimada ? "2 2" : undefined,
     });
   }
+  if (layerId === "registro_crecida_2009") {
+    const est = String(feature?.properties?._estado ?? "");
+    const fill = est === "agua" ? "#2563eb" : est === "borde" ? "#38bdf8" : "#9ca3af";
+    return L.circleMarker(latlng, { radius: 8, fillColor: fill, fillOpacity: 0.95, color: "#ffffff", weight: 2, opacity: 1 });
+  }
   const OSM_COLORS: Record<string, string> = {
     osm_culto: "#a855f7",
     osm_turismo: "#f59e0b",

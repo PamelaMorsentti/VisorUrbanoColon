@@ -232,6 +232,17 @@ export const LAYERS: LayerDef[] = [
     description: "Parcelas total o parcialmente afectadas por áreas de inundación asociadas a cota +10 m (clasificación por porcentaje de intersección).",
   },
   {
+    id: "registro_crecida_2009",
+    label: "Registro crecida 2009 (fotos)",
+    source: "registro_crecida_2009",
+    file: "registro_crecida_2009.geojson",
+    type: "circle",
+    color: "#2563eb",
+    defaultVisible: false,
+    group: "Topografía",
+    description: "Esquinas fotografiadas el 04/12/2009, un día después del pico de 10,20 m: azul = agua, celeste = borde del agua, gris = seco. Sirve para contrastar la simulación de crecida.",
+  },
+  {
     id: "edif",
     label: "Edificios (PB)",
     source: "edif",

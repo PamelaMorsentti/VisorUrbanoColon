@@ -2,7 +2,7 @@ import { useState, useCallback } from "react";
 import { X, BarChart2, PieChart, TrendingUp, Map, FileSpreadsheet, ChevronRight, Loader2, Download, Compass, Trees, Droplets, Waves } from "lucide-react";
 import { VERDE_LEGEND, type VerdeStats } from "@/lib/verdeCambio";
 import { CRECIDA_LEGEND, NIVEL_MIN, NIVEL_MAX, type CrecidaStats } from "@/lib/crecida";
-import { NIVEL_ALERTA, NIVEL_EVACUACION, NIVEL_RECORD, cotaIgn, type LecturaRio, type PuntoHistorico } from "@/lib/rioUruguay";
+import { NIVEL_ALERTA, NIVEL_EVACUACION, NIVEL_RECORD, NIVEL_2009, cotaIgn, type LecturaRio, type PuntoHistorico } from "@/lib/rioUruguay";
 import { IMPERM_LEGEND, type ImpermStats, type ImpermResumen } from "@/lib/impermeabilizacion";
 import { EXPLORE_INDICATORS, CANOPY_LEGEND, type ExploreIndicator, type LegendItem } from "@/lib/parcelInsights";
 
@@ -356,6 +356,7 @@ export default function AnalysisPanel({
                         ...(crecidaLectura ? [{ l: "Actual", v: crecidaLectura.altura }] : []),
                         { l: `Alerta ${NIVEL_ALERTA.toFixed(2)}`, v: NIVEL_ALERTA },
                         { l: `Evacuación ${NIVEL_EVACUACION.toFixed(2)}`, v: NIVEL_EVACUACION },
+                        { l: `Dic. 2009: ${NIVEL_2009.toFixed(2)}`, v: NIVEL_2009 },
                         { l: `Récord ${NIVEL_RECORD.toFixed(2)} (ene. 2016)`, v: NIVEL_RECORD },
                       ].map((b) => (
                         <button key={b.l} type="button" onClick={() => onCrecidaNivel(Math.round(b.v * 10) / 10)}
@@ -378,7 +379,9 @@ export default function AnalysisPanel({
                   Altura: Prefectura Naval Argentina (registro sin validar; no reemplaza los avisos oficiales de Prefectura,
                   INA o Defensa Civil). Simulación: terreno por debajo de la cota del agua y conectado al río, con un modelo de
                   terreno de 5 m armado con las curvas de nivel municipales y completado con el MDE 30 m del IGN; cero de la escala de Colón −0,26 m IGN (INA-CARU 2019).
-                  No considera defensas, desagües ni la dinámica de la crecida; en los fondos de arroyos puede sobrestimar.
+                  No considera defensas, desagües ni la dinámica de la crecida; en los fondos de arroyos puede sobrestimar. Contraste con
+                  fotos de dic. 2009 (capa "Registro crecida 2009"): coincide frente al río; en el bajo de Hernández, Evita y Vieytes el
+                  agua entró antes por desagües y la simulación lo subestima.
                 </p>
               </div>
             )}
