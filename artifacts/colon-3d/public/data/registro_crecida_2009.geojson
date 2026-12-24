@@ -1,0 +1,85 @@
+{
+ "type": "FeatureCollection",
+ "features": [
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -58.131891,
+     -32.227192
+    ]
+   },
+   "properties": {
+    "Esquina": "Alem y Río Iguazú",
+    "Fecha": "04/12/2009 (10:26 a 11:10 h)",
+    "Observado en la foto": "Calle cubierta de agua.",
+    "Terreno (cota IGN)": "9,77 m",
+    "Río en Colón": "En bajante, después del pico de 10,20 m (03/12/2009, 12 h; Prefectura Colón)",
+    "Simulación": "Coincide: la simulación la inunda desde 10,1 m.",
+    "Fuente": "Fotos de la Dirección de Obras Privadas (marcación de cota 10). Ubicación por el nombre de la esquina.",
+    "_estado": "agua"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -58.134674,
+     -32.231675
+    ]
+   },
+   "properties": {
+    "Esquina": "Hernández y Evita",
+    "Fecha": "04/12/2009 (10:26 a 11:10 h)",
+    "Observado en la foto": "El agua llega a la esquina; viviendas de enfrente anegadas.",
+    "Terreno (cota IGN)": "10,02 m",
+    "Río en Colón": "En bajante, después del pico de 10,20 m (03/12/2009, 12 h; Prefectura Colón)",
+    "Simulación": "No coincide: con 10,2 m la simulación deja el agua a ~180 m y recién la inunda con 10,3 m. El bajo está separado del río por un umbral de ~10,0 m IGN; en 2009 el agua habría entrado en parte por los desagües pluviales.",
+    "Fuente": "Fotos de la Dirección de Obras Privadas (marcación de cota 10). Ubicación por el nombre de la esquina.",
+    "_estado": "borde"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -58.136719,
+     -32.233179
+    ]
+   },
+   "properties": {
+    "Esquina": "Evita y Vieytes",
+    "Fecha": "04/12/2009 (10:26 a 11:10 h)",
+    "Observado en la foto": "Borde del agua a pocos metros de la esquina.",
+    "Terreno (cota IGN)": "8,99 m",
+    "Río en Colón": "En bajante, después del pico de 10,20 m (03/12/2009, 12 h; Prefectura Colón)",
+    "Simulación": "No coincide: con 10,2 m la simulación deja el agua a ~170 m (mismo bajo que Hernández y Evita, detrás del umbral de ~10,0 m IGN).",
+    "Fuente": "Fotos de la Dirección de Obras Privadas (marcación de cota 10). Ubicación por el nombre de la esquina.",
+    "_estado": "borde"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -58.137431,
+     -32.232444
+    ]
+   },
+   "properties": {
+    "Esquina": "Bernard y Vieytes",
+    "Fecha": "04/12/2009 (10:26 a 11:10 h)",
+    "Observado en la foto": "Calle seca (vista hacia Río Iguazú).",
+    "Terreno (cota IGN)": "9,28 m",
+    "Río en Colón": "En bajante, después del pico de 10,20 m (03/12/2009, 12 h; Prefectura Colón)",
+    "Simulación": "Coincide: seco con 10,2 m. El terreno (9,3 m) está por debajo del nivel del río: el bajo no llegó a igualar al río.",
+    "Fuente": "Fotos de la Dirección de Obras Privadas (marcación de cota 10). Ubicación por el nombre de la esquina.",
+    "_estado": "seco"
+   }
+  }
+ ]
+}
