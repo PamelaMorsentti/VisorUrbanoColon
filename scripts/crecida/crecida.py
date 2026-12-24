@@ -1,10 +1,13 @@
 """Simulación de crecida del río Uruguay en Colón (método de "bañera" con conectividad).
 
-Uso: python3 crecida.py c_nivel.geojson Parcela.geojson manzana.geojson salida_dir
+Uso: python3 crecida.py c_nivel.geojson Parcela.geojson manzana.geojson salida_dir [mde_ign_30m.img]
 - MDT de 5 m interpolado (TIN lineal) de las curvas de nivel municipales (cota IGN, equidistancia 1 m).
   Verificado con el punto MOP del puerto relevado por INA-CARU 2019 (6,93 m IGN, a 1 m de la curva de 7 m).
 - Cota del agua (IGN) = altura del hidrómetro de Colón − 0,26 m (cero de escala medido con GPS diferencial,
   INA-CARU 2019).
+- Opcional: MDE-Ar v2.1 30 m del IGN (hoja 3357-1) para completar el terreno fuera de la cobertura de curvas y
+  para ubicar el cauce (el IGN aplana la superficie del río en 4,0 m). En la zona común la diferencia mediana
+  IGN − curvas es 0 m (en zonas bajas el MDE da ~1 m más por la vegetación ribereña), por eso las curvas mandan.
 - Para cada altura del hidrómetro de 5,0 a 11,0 m (paso 0,1 m) se inunda el terreno por debajo de la cota del
   agua que esté conectado con el río (las zonas bajas aisladas no se cuentan).
 Salidas: crecida_parcelas.json (% inundado por nivel, solo parcelas afectadas) y crecida_nivel.png
@@ -20,6 +23,7 @@ from rasterio.warp import transform_geom, reproject, Resampling, calculate_defau
 from PIL import Image
 
 curvas_p, parc_p, manz_p, out_dir = sys.argv[1:5]
+ign_p = sys.argv[5] if len(sys.argv) > 5 else None
 CERO_IGN = -0.26
 NIVELES = np.round(np.arange(5.0, 11.0001, 0.1), 1)
 R = 5.0
@@ -39,15 +43,28 @@ tr = from_origin(x0, y1, R, R)
 GX, GY = np.meshgrid(x0 + (np.arange(W) + .5) * R, y1 - (np.arange(H) + .5) * R)
 dem = griddata((X, Y), Z, (GX, GY), method="linear").astype(np.float32)
 
-# Semillas del río: celdas fuera de la cobertura de curvas (cauce) y las más bajas de la barranca (≤ 3,5 m).
-seed = np.isnan(dem) | (dem <= 3.5)
-demf = np.where(np.isnan(dem), -99, dem)
+if ign_p:
+    ign = np.full(dem.shape, np.nan, np.float32)
+    with rasterio.open(ign_p) as s_:
+        reproject(rasterio.band(s_, 1), ign, dst_transform=tr, dst_crs="EPSG:32721", resampling=Resampling.bilinear,
+                  src_nodata=s_.nodata, dst_nodata=np.nan)
+    sin_curvas = np.isnan(dem)
+    rio = sin_curvas & (ign <= 4.05)                     # cauce aplanado del IGN
+    dem = np.where(sin_curvas & ~rio, ign, dem)          # completa el terreno fuera de las curvas
+    seed = rio | (dem <= 3.5)
+    demf = np.where(np.isnan(dem), -99, dem)             # cauce y sin dato: agua
+    print("celdas de cauce (IGN):", int(rio.sum()), "· completadas con IGN:", int((sin_curvas & ~rio & np.isfinite(ign)).sum()))
+else:
+    # Semillas del río: celdas fuera de la cobertura de curvas (cauce) y las más bajas de la barranca (≤ 3,5 m).
+    seed = np.isnan(dem) | (dem <= 3.5)
+    demf = np.where(np.isnan(dem), -99, dem)
 nivel_min = np.full(dem.shape, 255, np.uint8)  # índice del primer nivel que inunda la celda
 for k, h in enumerate(NIVELES):
     agua = demf < (h + CERO_IGN)
     lab, n = ndi.label(agua)
     conectados = np.unique(lab[seed & agua]); conectados = conectados[conectados > 0]
     m = np.isin(lab, conectados) & ~np.isnan(dem) & (nivel_min == 255)
+    if ign_p: m &= ~rio
     nivel_min[m] = k
 print("celdas inundables a 11 m:", int((nivel_min < 255).sum()), "≈", round((nivel_min < 255).sum() * R * R / 1e4), "ha")
 
@@ -70,7 +87,7 @@ def por_poligono(path, key):
     return out
 
 res = {"meta": {"cero_ign": CERO_IGN, "niveles": [float(NIVELES[0]), float(NIVELES[-1]), 0.1],
-                "fuente": "MDT 5 m de curvas de nivel municipales (IGN); cero de escala de Colón −0,26 m IGN (INA-CARU 2019)",
+                "fuente": "MDT 5 m de curvas de nivel municipales (cota IGN), completado con MDE-Ar v2.1 30 m del IGN; cero de escala de Colón −0,26 m IGN (INA-CARU 2019)",
                 "nota": "o = índice del primer nivel con agua; f = % de la superficie inundada desde ese nivel en pasos de 0,1 m."},
        "parcelas": por_poligono(parc_p, "NCP"), "manzanas": por_poligono(manz_p, "NCM")}
 os.makedirs(out_dir, exist_ok=True)
