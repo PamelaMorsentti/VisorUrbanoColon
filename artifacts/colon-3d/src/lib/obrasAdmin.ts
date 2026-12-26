@@ -1,0 +1,120 @@
+import { supabase } from "@/lib/supabase";
+
+export interface ObraFila {
+  id: string;
+  legajo: string | null;
+  expediente: string | null;
+  fecha_visado: string | null;
+  tipo: string | null;
+  destino_uso: string | null;
+  propietario: string | null;
+  profesional: string | null;
+  constructor: string | null;
+  ubicacion: string | null;
+  direccion_obra: string | null;
+  ncp: string | null;
+  zonificacion: string | null;
+  m2_a_construir: number | null;
+  m2_relevado: number | null;
+  m2_total: number | null;
+  lon: number | null;
+  lat: number | null;
+  origen: string | null;
+  actualizado_at: string | null;
+}
+
+export interface CambioObra {
+  campo: string;
+  anterior: string | null;
+  nuevo: string | null;
+  usuario: string;
+  motivo: string | null;
+  fecha: string;
+}
+
+/** Campos editables del formulario (todos como texto). */
+export type ObraForm = Record<
+  "legajo" | "expediente" | "fecha_visado" | "tipo" | "destino_uso" | "propietario" | "profesional"
+  | "constructor" | "ubicacion" | "direccion_obra" | "ncp" | "zonificacion" | "m2_a_construir"
+  | "m2_relevado" | "m2_total" | "lon" | "lat",
+  string
+>;
+
+export const OBRA_FORM_VACIA: ObraForm = {
+  legajo: "", expediente: "", fecha_visado: "", tipo: "", destino_uso: "", propietario: "",
+  profesional: "", constructor: "", ubicacion: "", direccion_obra: "", ncp: "", zonificacion: "",
+  m2_a_construir: "", m2_relevado: "", m2_total: "", lon: "", lat: "",
+};
+
+export function filaAForm(o: ObraFila): ObraForm {
+  const s = (v: unknown) => (v == null ? "" : String(v));
+  return {
+    legajo: s(o.legajo), expediente: s(o.expediente), fecha_visado: s(o.fecha_visado).slice(0, 10),
+    tipo: s(o.tipo), destino_uso: s(o.destino_uso), propietario: s(o.propietario),
+    profesional: s(o.profesional), constructor: s(o.constructor), ubicacion: s(o.ubicacion),
+    direccion_obra: s(o.direccion_obra), ncp: s(o.ncp), zonificacion: s(o.zonificacion),
+    m2_a_construir: s(o.m2_a_construir), m2_relevado: s(o.m2_relevado), m2_total: s(o.m2_total),
+    lon: o.lon == null ? "" : o.lon.toFixed(7), lat: o.lat == null ? "" : o.lat.toFixed(7),
+  };
+}
+
+/** "1.234,5" o "556,045" → "1234.5" / "556.045" (para enviar a la base). */
+export function normalizarNumero(v: string): string {
+  const t = v.trim().replace(/\s+/g, "").replace(/(m2|m²)$/i, "");
+  if (!t) return "";
+  if (t.includes(",") && t.includes(".")) {
+    return t.lastIndexOf(",") > t.lastIndexOf(".") ? t.replace(/\./g, "").replace(",", ".") : t.replace(/,/g, "");
+  }
+  return t.replace(",", ".");
+}
+
+function err(e: { message?: string; code?: string } | null): Error {
+  if (e?.code === "42501") return new Error(e.message || "Sin permiso para esta acción.");
+  if (/fetch/i.test(e?.message ?? "")) return new Error("No se pudo conectar con la base de datos.");
+  return new Error(e?.message || "Error en la base de datos");
+}
+
+export async function buscarObras(q: string, limite = 100): Promise<ObraFila[]> {
+  const { data, error } = await supabase.rpc("obras_buscar", { p_q: q || null, p_limite: limite });
+  if (error) throw err(error);
+  return (data ?? []) as ObraFila[];
+}
+
+export async function guardarObra(id: string | null, form: ObraForm, motivo: string): Promise<string> {
+  const datos: Record<string, string> = { ...form };
+  for (const k of ["m2_a_construir", "m2_relevado", "m2_total", "lon", "lat"] as const) {
+    datos[k] = normalizarNumero(form[k]);
+  }
+  const { data, error } = await supabase.rpc("obra_guardar", { p_id: id, p_datos: datos, p_motivo: motivo || null });
+  if (error) throw err(error);
+  return String(data);
+}
+
+export async function borrarObra(id: string, motivo: string): Promise<void> {
+  const { error } = await supabase.rpc("obra_borrar", { p_id: id, p_motivo: motivo });
+  if (error) throw err(error);
+}
+
+export async function historialObra(id: string): Promise<CambioObra[]> {
+  const { data, error } = await supabase.rpc("obra_historial", { p_id: id });
+  if (error) throw err(error);
+  return (data ?? []) as CambioObra[];
+}
+
+/**
+ * Obras cargadas desde el visor (Supabase), para sumarlas a la capa de obras del mapa.
+ * Solo usuarios con rol; null si no hay sesión, acceso o datos.
+ */
+export async function obrasCargadasEnVisor(): Promise<GeoJSON.Feature[]> {
+  const fc = await obrasPuntos();
+  return (fc?.features ?? []).filter(f => (f.properties as Record<string, unknown> | null)?.origen === "carga_visor");
+}
+
+export async function obrasPuntos(): Promise<GeoJSON.FeatureCollection | null> {
+  const { data: s } = await supabase.auth.getSession();
+  if (!s.session) return null;
+  const { data, error } = await supabase.rpc("obras_puntos");
+  if (error || !data) return null;
+  const fc = data as GeoJSON.FeatureCollection;
+  return Array.isArray(fc.features) && fc.features.length > 0 ? fc : null;
+}
