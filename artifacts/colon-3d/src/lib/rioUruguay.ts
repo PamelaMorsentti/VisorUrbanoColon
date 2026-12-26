@@ -12,6 +12,8 @@ export const NIVEL_EVACUACION = 7.9;
 export const NIVEL_RECORD = 10.41;
 /** Crecida de 2009: 10,20 m el 03/12/2009 a las 12 h (informe de Prefectura Colón; evacuación del 22/11 al 14/12). */
 export const NIVEL_2009 = 10.2;
+/** Crecida de mayo de 2024: 9,70 m (Municipalidad de Colón, citada por Elonce, oct. 2026). */
+export const NIVEL_2024 = 9.7;
 
 export interface LecturaRio {
   altura: number;
