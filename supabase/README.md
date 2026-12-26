@@ -1,0 +1,42 @@
+# Acceso por roles (Supabase)
+
+Proyecto Supabase: `ouxbeprpqngnrtxktmof`.
+
+## Qué protege y cómo
+
+| Dónde están los datos | Quién los ve |
+|---|---|
+| Archivos del visor (`public/data`, repositorio) | Cualquiera. Ya no contienen nombres de personas. |
+| `privado.parcela_titular` (titulares de parcelas) | admin y agente, solo mediante `titular_parcela(ncp)` |
+| `core.obras` (incluye propietario) | profesional ve la obra **sin** propietario; admin y agente la ven completa, mediante `obras_de_parcela(ncp)` |
+| `privado.consultas_log` | admin (`admin_consultas()`); registra cada consulta de datos personales |
+
+Los esquemas `privado` y `core` no son accesibles desde la API pública: no se pueden
+leer con la clave publicable ni con un usuario común. Solo se accede a través de las
+funciones, que verifican el rol en `public.perfiles` antes de devolver nada.
+El rol **no se puede elegir desde el navegador**: lo asigna un administrador.
+
+## Puesta en marcha
+
+1. **Authentication → Sign In / Providers**: Email activado, *Allow new users to sign up* desactivado.
+2. **SQL Editor → New query**: pegar `01_acceso_por_roles.sql` y *Run*. Se puede volver a correr.
+3. **Authentication → Users → Add user → Create new user**: correo y contraseña, marcar *Auto Confirm User*.
+4. Asignar el primer administrador en **SQL Editor**:
+   ```sql
+   update public.perfiles set rol = 'admin', nombre = 'Fernando Cabral'
+   where email = 'tu-correo@ejemplo.com';
+   ```
+5. Otros usuarios: crearlos igual (paso 3) y, ya logueado como admin, o desde SQL Editor:
+   ```sql
+   update public.perfiles set rol = 'agente' where email = 'agente@colon.gov.ar';
+   -- roles: 'admin' | 'agente' | 'profesional' ; para dar de baja: set activo = false
+   ```
+6. Cargar titulares: **Table Editor → esquema `privado` → `parcela_titular` → Insert → Import data from CSV**
+   con el archivo generado por `scripts/privacidad/exportar_titulares.py` (nunca subirlo al repositorio).
+
+## Variables del visor (opcionales)
+
+El visor ya trae la URL y la clave publicable del proyecto. Para otro proyecto, definir en
+Netlify `VITE_SUPABASE_URL` y `VITE_SUPABASE_ANON_KEY` (clave **publicable**).
+La clave secreta (`sb_secret_…` / `service_role`) y la contraseña de la base nunca van al
+visor ni al repositorio.

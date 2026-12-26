@@ -840,7 +840,7 @@ function getPointLayer(layerId: string, latlng: L.LatLng, feature?: { properties
 
 function roleToPublicationLevel(role: string | undefined): PublicationLevel {
   if (role === "admin") return "admin";
-  if (role === "registrado") return "professional";
+  if (role === "registrado" || role === "agente") return "professional";
   return "public";
 }
 

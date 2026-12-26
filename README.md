@@ -389,7 +389,7 @@ Estado al 29/11/2026. El repo y el sitio son **públicos**: todo lo que esté en
 
 ### Pendiente (requiere decisión o trabajo mayor)
 - **Historial de Git y GitHub LFS**: los archivos borrados siguen en commits viejos y en el almacenamiento LFS del repo. Para eliminarlos del todo hay que reescribir el historial (`git filter-repo` + force push) y pedir a GitHub Support que purgue los objetos LFS, o crear un repo nuevo limpio. Los deploys viejos de Netlify también conservan copias: borrarlos desde *Deploys*.
-- **Login de administrador solo en el navegador** (`src/lib/auth.ts`): la contraseña por defecto `colon2024` está en el código y todo `VITE_*` es público. Sirve para ordenar menús, **no protege nada**. Solución: Supabase Auth + Row Level Security, y servir los datos sensibles desde Supabase solo a usuarios autenticados.
+- **Login con Supabase Auth** (`src/lib/supabase.ts`, `src/contexts/AuthContext.tsx`): las cuentas las crea el administrador y el rol (admin, agente, profesional) se guarda en la base. Los datos personales (titulares, propietarios) no están en los archivos públicos: se consultan a Supabase con funciones que controlan el rol. Ver `supabase/README.md`. Pendiente: `public/tools/admin-editor.html` todavía usa una clave local, solo como bloqueo de interfaz (no contiene datos personales).
 - **API sin autenticación** en escrituras (`/layers/catalog/*`, `/obras/import-from-file`, `/tramites/matriculas`). Hoy corre solo en la PC local; no publicarla sin agregar verificación del token de Supabase.
 
 ## Notas y Pendientes
