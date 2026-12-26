@@ -6,8 +6,8 @@ Componentes por superficie:
 - techo: polígonos de edificación del catastro (todas las plantas, unidos), rasterizados a 2 m. Códigos TIPO del
   catastro municipal: CC cubierto chapa, SC semicubierto chapa, CL cubierto losa, SL semicubierto losa,
   CT cubierto teja, ST semicubierto teja, GC galpón cubierto, EC en construcción, SI sin identificación → techo;
-  PI pileta → clase propia (sellada, no absorbente); PA patio abierto → no es techo: su solado o verde lo estima
-  Sentinel-2 como el resto del lote.
+  PI pileta → clase propia (sellada, no absorbente); PA patio abierto y D demolido → no son techo: su solado
+  o verde lo estima Sentinel-2 como el resto del lote. NJ no justipreciable → techo.
 - verde: fracción de vegetación de cada píxel Sentinel-2 de 10 m (NDVI desmezclado entre los extremos
   techo/solado y vegetación densa, calibrados con los propios datos), ubicada solo fuera de los techos.
 - sin vegetación fuera de techo: solados, cocheras, veredas internas, tierra compactada o suelo desnudo.
@@ -34,7 +34,8 @@ def geoms(path, keyf=None):
 ef, eg = geoms(edif_p)
 tipos = [str(f["properties"].get("TIPO") or "").strip().upper() for f in ef]
 TECHO = {"CC", "SC", "CL", "SL", "CT", "ST", "GC", "EC", "SI", ""}
-techo = rasterize(((g, 1) for g, t in zip(eg, tipos) if t in TECHO or t not in {"PI", "PA"}),
+NO_TECHO = {"PI", "PA", "D"}  # pileta (clase propia), patio abierto, demolido
+techo = rasterize(((g, 1) for g, t in zip(eg, tipos) if t in TECHO or t not in NO_TECHO),
                   out_shape=(H * F, W * F), transform=tr2, fill=0, dtype="uint8").astype(bool)
 pileta = rasterize(((g, 1) for g, t in zip(eg, tipos) if t == "PI"),
                    out_shape=(H * F, W * F), transform=tr2, fill=0, dtype="uint8").astype(bool) & ~techo
