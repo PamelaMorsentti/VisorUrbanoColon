@@ -65,3 +65,8 @@ _temporal/diseno_fuentes/20*.csv
 artifacts/planos-cleaning/*
 !artifacts/planos-cleaning/README.md
 artifacts/colon-3d/public/data/planos/obras-admin.geojson
+
+# Datos personales: nunca al repositorio
+privado/
+*titulares*.csv
+__pycache__/

@@ -1,16 +1,8 @@
 import { useEffect, useState } from "react";
-import { Shield, User, Eye, Lock, X, LogOut, ChevronDown, Database, ClipboardPen } from "lucide-react";
+import { Shield, User, Eye, Lock, X, LogOut, ChevronDown, Database, ClipboardPen, Building2 } from "lucide-react";
 import { useLocation } from "wouter";
 import { useAuth } from "@/contexts/AuthContext";
-import {
-  getAdminPassword,
-  hasAdminPasswordOverride,
-  resetAdminPasswordOverride,
-  ROLE_LABELS,
-  ROLE_BADGES,
-  setAdminPasswordOverride,
-  type Role,
-} from "@/lib/auth";
+import { ROLE_LABELS, ROLE_BADGES, type Role } from "@/lib/auth";
 
 // ─── Auth button in header (compact) ─────────────────────────────────────────
 
@@ -75,6 +67,7 @@ export function AuthButton({
           <div className="px-3 py-2 border-b border-border">
             <div className="text-[10px] text-muted-foreground">{ROLE_LABELS[user.role]}</div>
             <div className="text-xs font-semibold text-foreground truncate">{user.username}</div>
+            {user.email && <div className="text-[10px] text-muted-foreground truncate">{user.email}</div>}
           </div>
           <button
             onClick={() => openExternal(dashboardUrl)}
@@ -128,86 +121,29 @@ export function AuthButton({
 }
 
 // ─── Login panel ──────────────────────────────────────────────────────────────
+// El ingreso se valida en Supabase. El rol lo asigna el administrador en la base
+// (tabla perfiles); no se puede elegir ni forzar desde el navegador.
 
 interface AuthPanelProps {
   onClose: () => void;
 }
 
 export default function AuthPanel({ onClose }: AuthPanelProps) {
-  const { login } = useAuth();
-  const [tab, setTab] = useState<"acceso" | "invitado">("acceso");
-  const [selectedRole, setSelectedRole] = useState<Role>("registrado");
-  const [username, setUsername] = useState("");
+  const { login, signIn } = useAuth();
+  const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [newPassword, setNewPassword] = useState("");
-  const [confirmPassword, setConfirmPassword] = useState("");
-  const [passwordInfo, setPasswordInfo] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const handleLogin = () => {
-    const rawName = username.trim();
-    const adminPassword = getAdminPassword();
-
-    if (selectedRole === "admin") {
-      if (password !== adminPassword) {
-        setError("Contraseña de administrador incorrecta.");
-        return;
-      }
-      login({ role: "admin", username: rawName || "Administrador" });
-      onClose();
-      return;
-    }
-
-    if (!rawName) { setError("Ingresá un nombre de usuario."); return; }
-    login({ role: selectedRole, username: rawName });
+  const handleLogin = async () => {
+    if (busy) return;
+    if (!email.trim() || !password) { setError("Ingresá tu correo y contraseña."); return; }
+    setBusy(true);
+    setError(null);
+    const err = await signIn(email, password);
+    setBusy(false);
+    if (err) { setError(err); return; }
     onClose();
-  };
-
-  const handleChangeAdminPassword = () => {
-    const current = getAdminPassword();
-    if (password !== current) {
-      setError("Ingresá primero la contraseña actual de administrador para cambiarla.");
-      return;
-    }
-    if (newPassword.trim().length < 6) {
-      setError("La nueva contraseña debe tener al menos 6 caracteres.");
-      return;
-    }
-    if (newPassword !== confirmPassword) {
-      setError("La confirmación de contraseña no coincide.");
-      return;
-    }
-
-    const ok = setAdminPasswordOverride(newPassword);
-    if (!ok) {
-      setError("No se pudo guardar la nueva contraseña en este navegador.");
-      return;
-    }
-
-    setError(null);
-    setPassword(newPassword);
-    setNewPassword("");
-    setConfirmPassword("");
-    setPasswordInfo("Contraseña de administrador actualizada correctamente.");
-  };
-
-  const handleResetAdminPassword = () => {
-    const current = getAdminPassword();
-    if (password !== current) {
-      setError("Ingresá la contraseña actual de administrador para restablecerla.");
-      return;
-    }
-    const ok = resetAdminPasswordOverride();
-    if (!ok) {
-      setError("No se pudo restablecer la contraseña en este navegador.");
-      return;
-    }
-
-    setError(null);
-    setPassword("");
-    setNewPassword("");
-    setConfirmPassword("");
-    setPasswordInfo("Contraseña restablecida al valor base de entorno o al predeterminado.");
   };
 
   const handleGuest = () => {
@@ -232,95 +168,36 @@ export default function AuthPanel({ onClose }: AuthPanelProps) {
           <button onClick={onClose} className="text-muted-foreground hover:text-foreground"><X size={16} /></button>
         </div>
 
-        <div className="px-5 py-5 space-y-4">
-          {/* Role selector */}
-          <div>
-            <label className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wider mb-2 block">Rol de acceso</label>
-            <div className="grid grid-cols-3 gap-2">
-              {(["admin", "registrado", "invitado"] as Role[]).map(role => (
-                <button
-                  key={role}
-                  onClick={() => { setSelectedRole(role); setError(null); setPasswordInfo(null); }}
-                  className={`flex flex-col items-center gap-1 px-2 py-2.5 rounded-xl border text-[10px] font-medium transition-all ${
-                    selectedRole === role
-                      ? ROLE_BADGES[role] + " ring-1 ring-current"
-                      : "border-border text-muted-foreground hover:text-foreground"
-                  }`}
-                >
-                  <RoleIcon role={role} size={16} />
-                  {ROLE_LABELS[role]}
-                </button>
-              ))}
-            </div>
-          </div>
-
-          {/* Username */}
+        <form
+          className="px-5 py-5 space-y-4"
+          onSubmit={e => { e.preventDefault(); void handleLogin(); }}
+        >
           <div>
             <label className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wider mb-1.5 block">
-              {selectedRole === "invitado" || selectedRole === "admin" ? "Usuario / nombre (opcional)" : "Usuario / nombre"}
+              Correo
             </label>
             <input
-              type="text"
-              value={username}
-              onChange={e => { setUsername(e.target.value); setError(null); }}
-              placeholder={selectedRole === "admin" ? "Administrador" : "Tu nombre"}
+              type="email"
+              autoComplete="username"
+              value={email}
+              onChange={e => { setEmail(e.target.value); setError(null); }}
+              placeholder="usuario@colon.gov.ar"
               className="w-full px-3 py-2 text-xs rounded-lg border border-border bg-card text-foreground placeholder:text-muted-foreground/50 focus:outline-none focus:ring-1 focus:ring-primary/50"
-              onKeyDown={e => e.key === "Enter" && handleLogin()}
             />
           </div>
-
-          {/* Password (admin only) */}
-          {selectedRole === "admin" && (
-            <div>
-              <label className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wider mb-1.5 block">
-                <Lock size={10} className="inline mr-1" />Contraseña
-              </label>
-              <input
-                type="password"
-                value={password}
-                onChange={e => { setPassword(e.target.value); setError(null); setPasswordInfo(null); }}
-                placeholder="Contraseña de administrador"
-                className="w-full px-3 py-2 text-xs rounded-lg border border-border bg-card text-foreground placeholder:text-muted-foreground/50 focus:outline-none focus:ring-1 focus:ring-primary/50"
-                onKeyDown={e => e.key === "Enter" && handleLogin()}
-              />
-
-              <div className="mt-2 rounded-lg border border-border/40 bg-card/30 p-2.5 space-y-2">
-                <div className="text-[10px] text-muted-foreground">
-                  Gestión de contraseña admin ({hasAdminPasswordOverride() ? "personalizada en este navegador" : "base de entorno/predeterminada"})
-                </div>
-                <input
-                  type="password"
-                  value={newPassword}
-                  onChange={e => { setNewPassword(e.target.value); setError(null); setPasswordInfo(null); }}
-                  placeholder="Nueva contraseña"
-                  className="w-full px-3 py-2 text-xs rounded-lg border border-border bg-card text-foreground placeholder:text-muted-foreground/50 focus:outline-none focus:ring-1 focus:ring-primary/50"
-                />
-                <input
-                  type="password"
-                  value={confirmPassword}
-                  onChange={e => { setConfirmPassword(e.target.value); setError(null); setPasswordInfo(null); }}
-                  placeholder="Confirmar nueva contraseña"
-                  className="w-full px-3 py-2 text-xs rounded-lg border border-border bg-card text-foreground placeholder:text-muted-foreground/50 focus:outline-none focus:ring-1 focus:ring-primary/50"
-                />
-                <div className="flex gap-2">
-                  <button
-                    type="button"
-                    onClick={handleChangeAdminPassword}
-                    className="flex-1 px-2 py-1.5 text-[11px] rounded-lg border border-sky-500/30 bg-sky-500/10 text-sky-300 hover:bg-sky-500/20 transition-colors"
-                  >
-                    Cambiar contraseña
-                  </button>
-                  <button
-                    type="button"
-                    onClick={handleResetAdminPassword}
-                    className="flex-1 px-2 py-1.5 text-[11px] rounded-lg border border-amber-500/30 bg-amber-500/10 text-amber-300 hover:bg-amber-500/20 transition-colors"
-                  >
-                    Restablecer
-                  </button>
-                </div>
-              </div>
-            </div>
-          )}
+          <div>
+            <label className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wider mb-1.5 block">
+              <Lock size={10} className="inline mr-1" />Contraseña
+            </label>
+            <input
+              type="password"
+              autoComplete="current-password"
+              value={password}
+              onChange={e => { setPassword(e.target.value); setError(null); }}
+              placeholder="Contraseña"
+              className="w-full px-3 py-2 text-xs rounded-lg border border-border bg-card text-foreground placeholder:text-muted-foreground/50 focus:outline-none focus:ring-1 focus:ring-primary/50"
+            />
+          </div>
 
           {error && (
             <div className="text-xs text-red-400 bg-red-500/10 border border-red-500/20 rounded-lg px-3 py-2">
@@ -328,18 +205,15 @@ export default function AuthPanel({ onClose }: AuthPanelProps) {
             </div>
           )}
 
-          {passwordInfo && (
-            <div className="text-xs text-emerald-300 bg-emerald-500/10 border border-emerald-500/20 rounded-lg px-3 py-2">
-              {passwordInfo}
-            </div>
-          )}
+          <div className="rounded-lg border border-border/40 bg-card/30 px-3 py-2.5 text-[10px] text-muted-foreground leading-relaxed">
+            Las cuentas las crea el administrador del sistema. Según el rol asignado
+            (administrador, agente municipal o profesional) se habilitan los datos internos.
+            Sin cuenta podés ver el mapa y las capas públicas.
+          </div>
 
-          {/* Role capabilities */}
-          <RoleCapabilities role={selectedRole} />
-
-          {/* Actions */}
           <div className="flex gap-2 pt-1">
             <button
+              type="button"
               onClick={handleGuest}
               className="flex-1 flex items-center justify-center gap-1.5 px-3 py-2 text-xs rounded-lg border border-border bg-card text-muted-foreground hover:text-foreground transition-colors"
             >
@@ -347,13 +221,14 @@ export default function AuthPanel({ onClose }: AuthPanelProps) {
               Ver como visitante
             </button>
             <button
-              onClick={handleLogin}
-              className="flex-1 px-3 py-2 text-xs rounded-lg bg-primary text-primary-foreground hover:bg-primary/90 transition-colors font-medium"
+              type="submit"
+              disabled={busy}
+              className="flex-1 px-3 py-2 text-xs rounded-lg bg-primary text-primary-foreground hover:bg-primary/90 transition-colors font-medium disabled:opacity-60"
             >
-              Ingresar
+              {busy ? "Verificando…" : "Ingresar"}
             </button>
           </div>
-        </div>
+        </form>
       </div>
     </div>
   );
@@ -363,27 +238,7 @@ export default function AuthPanel({ onClose }: AuthPanelProps) {
 
 function RoleIcon({ role, size }: { role: Role; size: number }) {
   if (role === "admin") return <Shield size={size} />;
+  if (role === "agente") return <Building2 size={size} />;
   if (role === "registrado") return <User size={size} />;
   return <Eye size={size} />;
-}
-
-function RoleCapabilities({ role }: { role: Role }) {
-  const caps: Record<Role, string[]> = {
-    admin: ["Ver todas las capas", "Subir y gestionar capas GIS", "Imprimir informes", "Ejecutar todos los análisis", "Administrar el sistema"],
-    registrado: ["Ver todas las capas", "Subir capas temporales", "Imprimir informes", "Ejecutar análisis básicos"],
-    invitado: ["Ver el mapa y capas públicas", "Navegar por la ciudad"],
-  };
-  return (
-    <div className="rounded-lg border border-border/40 bg-card/30 px-3 py-2.5">
-      <div className="text-[9px] font-semibold text-muted-foreground uppercase tracking-wider mb-1.5">Permisos de este rol</div>
-      <ul className="space-y-1">
-        {caps[role].map(c => (
-          <li key={c} className="text-[10px] text-foreground/70 flex items-center gap-1.5">
-            <span className="w-1 h-1 rounded-full bg-primary/60 flex-shrink-0" />
-            {c}
-          </li>
-        ))}
-      </ul>
-    </div>
-  );
 }

@@ -1,5 +1,6 @@
 import { X, MapPin, Info, Printer } from "lucide-react";
 import ParcelSections from "@/components/ParcelSections";
+import PrivateParcelData from "@/components/PrivateParcelData";
 import type { ParcelInsight } from "@/lib/parcelInsights";
 
 interface FeatureInfoProps {
@@ -128,6 +129,9 @@ export default function FeatureInfo({ feature, layerLabel, onClose, onPrint, par
       <div className="max-h-[60vh] overflow-y-auto">
         {(parcelInsight || parcelInsightLoading) && (
           <ParcelSections insight={parcelInsight ?? null} loading={Boolean(parcelInsightLoading)} />
+        )}
+        {/^parcela/i.test(layerLabel) && feature.NCP != null && String(feature.NCP) !== "" && (
+          <PrivateParcelData ncp={String(feature.NCP)} />
         )}
         {(parcelInsight || parcelInsightLoading) && hasProps && (
           <div className="px-4 pt-2 pb-1 text-[11px] font-semibold text-foreground">Datos básicos</div>
