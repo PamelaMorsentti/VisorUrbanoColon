@@ -89,14 +89,17 @@ export function AuthButton({
                 <Database size={12} />
                 Panel admin de datos
               </button>
-              <button
-                onClick={() => { setMenuOpen(false); navigate("/admin/obras-manual"); }}
-                className="w-full flex items-center gap-2 px-3 py-2 text-xs text-muted-foreground hover:text-foreground hover:bg-card/50 transition-colors"
-              >
-                <ClipboardPen size={12} />
-                Carga manual de obras
-              </button>
+
             </>
+          )}
+          {(user.role === "admin" || user.role === "agente") && (
+            <button
+              onClick={() => { setMenuOpen(false); navigate("/admin/obras"); }}
+              className="w-full flex items-center gap-2 px-3 py-2 text-xs text-muted-foreground hover:text-foreground hover:bg-card/50 transition-colors"
+            >
+              <ClipboardPen size={12} />
+              {user.role === "admin" ? "Gestión de obras" : "Consulta de obras"}
+            </button>
           )}
           {user.role === "admin" && (
             <button

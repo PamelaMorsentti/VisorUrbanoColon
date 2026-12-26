@@ -40,3 +40,18 @@ El visor ya trae la URL y la clave publicable del proyecto. Para otro proyecto, 
 Netlify `VITE_SUPABASE_URL` y `VITE_SUPABASE_ANON_KEY` (clave **publicable**).
 La clave secreta (`sb_secret_…` / `service_role`) y la contraseña de la base nunca van al
 visor ni al repositorio.
+
+## Gestión de obras (`04_obras_gestion_admin.sql`)
+
+Pantalla del visor: menú del usuario → **Gestión de obras** (`/admin/obras`).
+
+| Acción | admin | agente | profesional / visitante |
+|---|---|---|---|
+| Buscar y ver obras (con propietario) | sí | sí | no |
+| Ver historial de cambios | sí | sí | no |
+| Cargar, modificar, borrar | **sí** | no | no |
+
+- Cada cambio queda en `core.obras_edit_log` (campo, valor anterior y nuevo, correo, motivo).
+- Cada borrado guarda la obra completa (con su historial) en `privado.obras_borradas`.
+- Las obras cargadas desde el visor (`source_file = 'carga_visor'`) se suman a la capa de obras
+  del mapa para los usuarios con rol.

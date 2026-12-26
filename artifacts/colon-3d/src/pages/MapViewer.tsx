@@ -32,6 +32,7 @@ import ExternalFeatureInfo, { type ExternalFeatureInfoState } from "@/components
 import { useAuth } from "@/contexts/AuthContext";
 import { Link } from "wouter";
 import { hasPermission } from "@/lib/auth";
+import { obrasCargadasEnVisor } from "@/lib/obrasAdmin";
 import { LAYERS, COLON_CENTER, COLON_ZOOM, ZONA_COLORS, EXTERNAL_LAYERS } from "@/lib/layers";
 import { useLayerCatalog } from "@/hooks/useLayerCatalog";
 import { ZONA_NORMAS } from "@/lib/zonaData";
@@ -2375,6 +2376,16 @@ export default function MapViewer() {
     };
 
     void loadWorksDataset()
+      .then(async (geojson) => {
+        // Usuarios con rol: sumar las obras cargadas desde "Gestión de obras" (Supabase).
+        if (publicationLevel !== "public") {
+          try {
+            const extra = await obrasCargadasEnVisor();
+            if (extra.length > 0) geojson = { ...geojson, features: [...(geojson.features ?? []), ...extra] };
+          } catch { /* sin conexión: queda la capa base */ }
+        }
+        return geojson;
+      })
       .then((geojson) => {
         if (cancelled) return;
 
