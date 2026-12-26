@@ -199,3 +199,16 @@ export async function marcarNoDuplicado(clave: string): Promise<void> {
   const { error } = await supabase.rpc("obras_no_duplicado", { p_clave: clave });
   if (error) throw err(error);
 }
+
+export async function identicosCantidad(): Promise<{ grupos: number; obras_a_borrar: number } | null> {
+  const { data, error } = await supabase.rpc("obras_identicos_cantidad");
+  if (error || !data) return null;
+  return data as { grupos: number; obras_a_borrar: number };
+}
+
+export async function fusionarIdenticas(): Promise<{ grupos: number; obras_borradas: number }> {
+  const { data, error } = await supabase.rpc("obras_fusionar_identicas");
+  if (error) throw err(error);
+  invalidarCapaObras();
+  return data as { grupos: number; obras_borradas: number };
+}

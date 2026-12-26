@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { Loader2, Merge, Check, MapPin, User } from "lucide-react";
 import {
-  fusionarObras, marcarNoDuplicado, obrasDuplicadas, type GrupoDuplicado,
+  fusionarIdenticas, fusionarObras, identicosCantidad, marcarNoDuplicado, obrasDuplicadas, type GrupoDuplicado,
 } from "@/lib/obrasAdmin";
 
 const fmtM2 = (v: number | null) => (v == null ? "—" : `${Number(v).toLocaleString("es-AR", { maximumFractionDigits: 2 })} m²`);
@@ -17,12 +17,28 @@ export default function DuplicadosPanel({ isAdmin, onAbrirObra }: { isAdmin: boo
   const [elegida, setElegida] = useState<Record<string, string>>({});
   const [ocupado, setOcupado] = useState<string | null>(null);
   const [aviso, setAviso] = useState<string | null>(null);
+  const [identicos, setIdenticos] = useState<{ grupos: number; obras_a_borrar: number } | null>(null);
+  const [confirmarBloque, setConfirmarBloque] = useState(false);
 
   const cargar = useCallback(async () => {
     setError(null);
-    try { setGrupos(await obrasDuplicadas(300)); }
+    try {
+      const [g, i] = await Promise.all([obrasDuplicadas(300), identicosCantidad()]);
+      setGrupos(g); setIdenticos(i);
+    }
     catch (e) { setError(e instanceof Error ? e.message : String(e)); }
   }, []);
+
+  const fusionarBloque = async () => {
+    setOcupado("bloque"); setAviso(null);
+    try {
+      const r = await fusionarIdenticas();
+      setAviso(`Listo: se fusionaron ${r.grupos} grupo(s) de copias idénticas y se borraron ${r.obras_borradas} copia(s), con respaldo.`);
+      setConfirmarBloque(false);
+      await cargar();
+    } catch (e) { setAviso(e instanceof Error ? e.message : String(e)); }
+    finally { setOcupado(null); }
+  };
   useEffect(() => { void cargar(); }, [cargar]);
 
   const quitar = (clave: string) => setGrupos(g => (g ?? []).filter(x => x.clave !== clave));
@@ -55,7 +71,29 @@ export default function DuplicadosPanel({ isAdmin, onAbrirObra }: { isAdmin: boo
         {grupos.length} grupo(s) de obras que parecen la misma: misma nomenclatura y fecha de visado sin legajos distintos, o mismo legajo, año, manzana y parcela.
         {isAdmin ? " Elegí cuál conservar: al fusionar se completan sus datos vacíos con los de las otras y las otras se borran (queda respaldo y el cambio en el historial)." : " Solo el administrador puede resolverlos."}
       </div>
-      {aviso && <div className="text-xs rounded-lg px-3 py-2 border border-border bg-card/40">{aviso}</div>}
+      {isAdmin && identicos && identicos.grupos > 0 && (
+        <div className="flex flex-wrap items-center gap-2 rounded-lg border border-primary/30 bg-primary/5 px-3 py-2 text-[11px]" data-testid="bloque-identicos">
+          <span>
+            <b>{identicos.grupos}</b> grupo(s) son copias idénticas (mismo legajo, fecha, ubicación, nomenclatura, tipo, m² y expediente).
+            Se borrarían <b>{identicos.obras_a_borrar}</b> copia(s), conservando en cada grupo la que tiene más datos.
+          </span>
+          <div className="flex-1" />
+          {confirmarBloque ? (
+            <>
+              <span className="text-amber-300">¿Confirmás?</span>
+              <button onClick={() => void fusionarBloque()} disabled={ocupado === "bloque"} className="flex items-center gap-1 px-2.5 py-1 rounded-md bg-primary text-primary-foreground disabled:opacity-50">
+                {ocupado === "bloque" ? <Loader2 size={11} className="animate-spin" /> : <Merge size={11} />}Sí, fusionar {identicos.grupos}
+              </button>
+              <button onClick={() => setConfirmarBloque(false)} className="px-2.5 py-1 rounded-md border border-border text-muted-foreground">No</button>
+            </>
+          ) : (
+            <button onClick={() => setConfirmarBloque(true)} className="flex items-center gap-1 px-2.5 py-1 rounded-md bg-primary text-primary-foreground">
+              <Merge size={11} />Fusionar todas las copias idénticas
+            </button>
+          )}
+        </div>
+      )}
+      {aviso && <div className="text-xs rounded-lg px-3 py-2 border border-border bg-card/40" data-testid="aviso-duplicados">{aviso}</div>}
       {grupos.length === 0 && <div className="text-xs text-emerald-300">No hay posibles duplicados pendientes.</div>}
       {grupos.map(g => {
         const sel = elegida[g.clave] ?? g.obras[0].id;
