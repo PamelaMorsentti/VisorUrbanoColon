@@ -5,6 +5,7 @@ import {
 } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
 import ParcelPickerMap from "@/components/ParcelPickerMap";
+import DuplicadosPanel from "@/components/DuplicadosPanel";
 import {
   OBRA_FORM_VACIA, borrarObra, buscarObras, filaAForm, guardarObra, historialObra,
   type CambioObra, type ObraFila, type ObraForm,
@@ -61,6 +62,8 @@ export default function AdminObrasPage() {
   const [historial, setHistorial] = useState<CambioObra[] | null>(null);
   const [mapaAbierto, setMapaAbierto] = useState(false);
   const [confirmarBorrado, setConfirmarBorrado] = useState(false);
+  const [vista, setVista] = useState<"lista" | "duplicados">(
+    () => (new URLSearchParams(window.location.search).get("vista") === "duplicados" ? "duplicados" : "lista"));
 
   const buscar = useCallback(async (texto: string) => {
     setBuscando(true);
@@ -107,6 +110,14 @@ export default function AdminObrasPage() {
     setMsg(null);
     setHistorial(null);
     setConfirmarBorrado(false);
+  };
+
+  const abrirPorId = async (id: string) => {
+    try {
+      const r = await buscarObras(id, 1);
+      setLista(r);
+      if (r[0]) abrir(r[0]);
+    } catch { /* la lista muestra el error */ }
   };
 
   const cerrar = () => { setSeleccion(null); setNueva(false); setMsg(null); setHistorial(null); };
@@ -197,6 +208,13 @@ export default function AdminObrasPage() {
         <div className="text-[11px] text-muted-foreground hidden sm:block">
           {isAdmin ? "Administrador: carga, modificación y borrado" : "Agente: solo consulta"}
         </div>
+        <div className="flex items-center gap-1 ml-2 text-[11px]">
+          {(["lista", "duplicados"] as const).map(v => (
+            <button key={v} onClick={() => setVista(v)} className={`px-2.5 py-1 rounded-md border ${vista === v ? "border-primary/50 bg-primary/10 text-foreground" : "border-border text-muted-foreground"}`}>
+              {v === "lista" ? "Obras" : "Posibles duplicados"}
+            </button>
+          ))}
+        </div>
         <div className="flex-1" />
         {isAdmin && (
           <button onClick={abrirNueva} className="flex items-center gap-1.5 px-3 py-1.5 text-xs rounded-lg bg-primary text-primary-foreground hover:bg-primary/90">
@@ -205,7 +223,12 @@ export default function AdminObrasPage() {
         )}
       </header>
 
-      <div className="flex-1 flex flex-col lg:flex-row min-h-0">
+      {vista === "duplicados" && (
+        <div className="flex-1 overflow-y-auto">
+          <DuplicadosPanel isAdmin={isAdmin} onAbrirObra={id => { setVista("lista"); setQ(id); void abrirPorId(id); }} />
+        </div>
+      )}
+      <div className={`flex-1 flex flex-col lg:flex-row min-h-0 ${vista === "duplicados" ? "hidden" : ""}`}>
         {/* Lista */}
         <section className={`lg:w-[44%] border-r border-border flex flex-col min-h-0 ${editando ? "hidden lg:flex" : "flex"}`}>
           <form className="p-3 flex gap-2" onSubmit={e => { e.preventDefault(); void buscar(q); }}>

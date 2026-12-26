@@ -8,7 +8,7 @@ import {
 import { ArrowLeft, RefreshCw, ShieldAlert, Loader2, ClipboardPen, Table2 } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
 import { DARK_BASE } from "@/components/BaseMapSelector";
-import { obrasMapa, tableroObras, type Tablero } from "@/lib/obrasAdmin";
+import { cantidadDuplicados, obrasMapa, tableroObras, type Tablero } from "@/lib/obrasAdmin";
 
 // Paleta de datos (modo oscuro, validada): azul, naranja, aqua.
 const C1 = "#338ced";
@@ -139,12 +139,16 @@ export default function TableroObrasPage() {
   const [cargando, setCargando] = useState(false);
   const [metrica, setMetrica] = useState<"obras" | "m2">("obras");
   const [verTabla, setVerTabla] = useState(false);
+  const [duplicados, setDuplicados] = useState<number | null>(null);
   const [periodos, setPeriodos] = useState<Set<string>>(() => new Set(PERIODOS.map(p => p.id)));
 
   const cargar = useCallback(async () => {
     setCargando(true);
     setError(null);
-    try { setDatos(await tableroObras()); }
+    try {
+      const [d, n] = await Promise.all([tableroObras(), cantidadDuplicados()]);
+      setDatos(d); setDuplicados(n);
+    }
     catch (e) { setError(e instanceof Error ? e.message : String(e)); }
     finally { setCargando(false); }
   }, []);
@@ -191,13 +195,14 @@ export default function TableroObrasPage() {
 
         {datos && (
           <>
-            <div className="grid grid-cols-2 md:grid-cols-4 xl:grid-cols-7 gap-3" data-testid="tablero-kpis">
+            <div className="grid grid-cols-2 md:grid-cols-4 xl:grid-cols-8 gap-3" data-testid="tablero-kpis">
               <Kpi titulo="Obras registradas" valor={fmt(t.obras)} detalle={t.anio_min ? `${t.anio_min}–${t.anio_max}` : undefined} />
               <Kpi titulo="Ubicadas en el mapa" valor={fmt(t.con_punto)} detalle={pct(t.con_punto, t.obras)} />
               <Kpi titulo="Sin ubicar" valor={fmt(t.sin_punto)} detalle="Abrir para ubicarlas" href="/admin/obras?q=sin%20ubicar" />
               <Kpi titulo="Nomenclatura en catastro" valor={fmt(t.ncp_en_catastro)} detalle={`${pct(t.ncp_en_catastro, t.con_ncp)} de las que tienen nomenclatura`} />
               <Kpi titulo="Superficie total" valor={`${fmt(t.m2_total)} m²`} />
               <Kpi titulo="A construir" valor={`${fmt(t.m2_a_construir)} m²`} />
+              <Kpi titulo="Posibles duplicados" valor={duplicados == null ? "—" : fmt(duplicados)} detalle="Grupos para revisar" href="/admin/obras?vista=duplicados" />
               <Kpi titulo="Cargadas en el visor" valor={fmt(t.cargadas_visor)} detalle={isAdmin && datos.borradas ? `${datos.borradas} borrada(s) con respaldo` : undefined} />
             </div>
 
