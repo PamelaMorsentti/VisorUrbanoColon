@@ -74,3 +74,9 @@ Gestión de obras → **Posibles duplicados** (también desde el tablero). Grupo
 fecha sin legajos distintos, o mismo legajo, año, manzana y parcela. El admin elige qué obra conservar:
 **Fusionar** completa sus campos vacíos con los de las otras y borra las otras (respaldo en
 `privado.obras_borradas`, cambios en el historial). **No es duplicado** oculta el grupo.
+
+### Fusión en bloque de copias idénticas (`08_obras_fusionar_identicas.sql`)
+
+Botón **Fusionar todas las copias idénticas** en Posibles duplicados (solo admin). Solo actúa sobre grupos
+cuyas obras coinciden en legajo, fecha, ubicación, nomenclatura, tipo, destino, m² y expediente, sin
+propietarios/profesionales/constructores distintos. Conserva la copia con más datos y borra las otras con respaldo.
