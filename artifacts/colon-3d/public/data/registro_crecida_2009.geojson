@@ -18,7 +18,8 @@
     "Río en Colón": "En bajante, después del pico de 10,20 m (03/12/2009, 12 h; Prefectura Colón)",
     "Simulación": "Coincide: la simulación la inunda desde 10,1 m.",
     "Fuente": "Fotos de la Dirección de Obras Privadas (marcación de cota 10). Ubicación por el nombre de la esquina.",
-    "_estado": "agua"
+    "_estado": "agua",
+    "_tipo": "borde_4dic"
    }
   },
   {
@@ -38,7 +39,8 @@
     "Río en Colón": "En bajante, después del pico de 10,20 m (03/12/2009, 12 h; Prefectura Colón)",
     "Simulación": "No coincide: con 10,2 m la simulación deja el agua a ~180 m y recién la inunda con 10,3 m. El bajo está separado del río por un umbral de ~10,0 m IGN; en 2009 el agua habría entrado en parte por los desagües pluviales.",
     "Fuente": "Fotos de la Dirección de Obras Privadas (marcación de cota 10). Ubicación por el nombre de la esquina.",
-    "_estado": "borde"
+    "_estado": "borde",
+    "_tipo": "borde_4dic"
    }
   },
   {
@@ -58,7 +60,8 @@
     "Río en Colón": "En bajante, después del pico de 10,20 m (03/12/2009, 12 h; Prefectura Colón)",
     "Simulación": "No coincide: con 10,2 m la simulación deja el agua a ~170 m (mismo bajo que Hernández y Evita, detrás del umbral de ~10,0 m IGN).",
     "Fuente": "Fotos de la Dirección de Obras Privadas (marcación de cota 10). Ubicación por el nombre de la esquina.",
-    "_estado": "borde"
+    "_estado": "borde",
+    "_tipo": "borde_4dic"
    }
   },
   {
@@ -78,7 +81,140 @@
     "Río en Colón": "En bajante, después del pico de 10,20 m (03/12/2009, 12 h; Prefectura Colón)",
     "Simulación": "Coincide: seco con 10,2 m. El terreno (9,3 m) está por debajo del nivel del río: el bajo no llegó a igualar al río.",
     "Fuente": "Fotos de la Dirección de Obras Privadas (marcación de cota 10). Ubicación por el nombre de la esquina.",
-    "_estado": "seco"
+    "_estado": "seco",
+    "_tipo": "borde_4dic"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -58.141979,
+     -32.212683
+    ]
+   },
+   "properties": {
+    "Esquina": "Paysandú y Belgrano",
+    "Fecha": "27/11/2009 y días del pico",
+    "Observado en la foto": "agua ~0,8–1,0 m sobre la vereda (local comercial)",
+    "Terreno (cota IGN)": "curvas 7,01 m · estimado por la foto ≈ 8,70 m",
+    "Río en Colón": "≈ 9,86 m (máxima de noviembre 2009, Prefectura Colón) → agua ≈ 9,60 m IGN, unos 40 cm debajo de la marca de cota 10",
+    "Simulación": "La simulación exagera: las curvas dan terreno 7,01 m, pero la foto indica ~8,70 m (1,7 m más alto). Con las curvas, este punto se inunda desde 7,3 m de hidrómetro; en la realidad, recién cerca de 9,0 m.",
+    "Fotos": "P1020657, IMG_4410",
+    "Fuente": "Fotos de la Dirección de Obras Privadas (marcación de cota 10); ubicación indicada por la Dirección.",
+    "_estado": "agua",
+    "_tipo": "nov"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -58.141694,
+     -32.213
+    ]
+   },
+   "properties": {
+    "Esquina": "Belgrano 432",
+    "Fecha": "27/11/2009 (fotos de la marcación de cota 10)",
+    "Observado en la foto": "agua ~0,5 m",
+    "Terreno (cota IGN)": "curvas 8,00 m · estimado por la foto ≈ 9,10 m",
+    "Río en Colón": "≈ 9,86 m (máxima de noviembre 2009, Prefectura Colón) → agua ≈ 9,60 m IGN, unos 40 cm debajo de la marca de cota 10",
+    "Simulación": "La simulación exagera: las curvas dan terreno 8,00 m, pero la foto indica ~9,10 m (1,1 m más alto). Con las curvas, este punto se inunda desde 8,3 m de hidrómetro; en la realidad, recién cerca de 9,4 m.",
+    "Fotos": "P1020524",
+    "Fuente": "Fotos de la Dirección de Obras Privadas (marcación de cota 10); ubicación indicada por la Dirección.",
+    "_estado": "agua",
+    "_tipo": "nov"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -58.13986,
+     -32.213422
+    ]
+   },
+   "properties": {
+    "Esquina": "Edificio sobre A. Peyret (en construcción)",
+    "Fecha": "27/11/2009 (fotos de la marcación de cota 10)",
+    "Observado en la foto": "agua al nivel de la losa; marca de cota 10 en la medianera norte ~0,35 m sobre el agua",
+    "Terreno (cota IGN)": "curvas 5,68 m · estimado por la foto ≈ 9,20 m",
+    "Río en Colón": "≈ 9,86 m (máxima de noviembre 2009, Prefectura Colón) → agua ≈ 9,60 m IGN, unos 40 cm debajo de la marca de cota 10",
+    "Simulación": "La simulación exagera: las curvas dan terreno 5,68 m, pero la foto indica ~9,20 m (3,5 m más alto). Con las curvas, este punto se inunda desde 6,0 m de hidrómetro; en la realidad, recién cerca de 9,5 m.",
+    "Fotos": "P1020638, P1020541, P1020538",
+    "Fuente": "Fotos de la Dirección de Obras Privadas (marcación de cota 10); ubicación indicada por la Dirección.",
+    "_estado": "agua",
+    "_tipo": "nov"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -58.139589,
+     -32.213536
+    ]
+   },
+   "properties": {
+    "Esquina": "Baldío A. Peyret y Bvard. Gaillard",
+    "Fecha": "27/11/2009 (fotos de la marcación de cota 10)",
+    "Observado en la foto": "agua ~0,5–0,8 m; marca de cota 10 en columna ~0,15–0,2 m sobre el agua",
+    "Terreno (cota IGN)": "curvas 5,32 m · estimado por la foto ≈ 8,95 m",
+    "Río en Colón": "≈ 9,86 m (máxima de noviembre 2009, Prefectura Colón) → agua ≈ 9,60 m IGN, unos 40 cm debajo de la marca de cota 10",
+    "Simulación": "La simulación exagera: las curvas dan terreno 5,32 m, pero la foto indica ~8,95 m (3,6 m más alto). Con las curvas, este punto se inunda desde 5,3 m de hidrómetro; en la realidad, recién cerca de 9,2 m.",
+    "Fotos": "P1020542, P1020543",
+    "Fuente": "Fotos de la Dirección de Obras Privadas (marcación de cota 10); ubicación indicada por la Dirección.",
+    "_estado": "agua",
+    "_tipo": "nov"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -58.141947,
+     -32.214133
+    ]
+   },
+   "properties": {
+    "Esquina": "3 de Febrero 395 y Rocamora",
+    "Fecha": "27/11/2009 (fotos de la marcación de cota 10)",
+    "Observado en la foto": "agua ~0,4–0,6 m; marca de cota 10 en poste ~0,3 m sobre el agua",
+    "Terreno (cota IGN)": "curvas 8,81 m · estimado por la foto ≈ 9,10 m",
+    "Río en Colón": "≈ 9,86 m (máxima de noviembre 2009, Prefectura Colón) → agua ≈ 9,60 m IGN, unos 40 cm debajo de la marca de cota 10",
+    "Simulación": "Coincide: con 9,9 m la simulación también lo inunda (terreno de las curvas 8,81 m, ~0,3 m más bajo que lo que indica la foto).",
+    "Fotos": "P1020589, P1020587, P1020583",
+    "Fuente": "Fotos de la Dirección de Obras Privadas (marcación de cota 10); ubicación indicada por la Dirección.",
+    "_estado": "agua",
+    "_tipo": "nov"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -58.14131,
+     -32.214776
+    ]
+   },
+   "properties": {
+    "Esquina": "Bvard. Gaillard y 3 de Febrero",
+    "Fecha": "27/11/2009 (fotos de la marcación de cota 10)",
+    "Observado en la foto": "agua ~0,6–0,9 m (portones de garaje); marcas de cota 10 en postes",
+    "Terreno (cota IGN)": "curvas 8,26 m · estimado por la foto ≈ 8,85 m",
+    "Río en Colón": "≈ 9,86 m (máxima de noviembre 2009, Prefectura Colón) → agua ≈ 9,60 m IGN, unos 40 cm debajo de la marca de cota 10",
+    "Simulación": "Coincide: con 9,9 m la simulación también lo inunda (terreno de las curvas 8,26 m, ~0,6 m más bajo que lo que indica la foto).",
+    "Fotos": "P1020559 a P1020565",
+    "Fuente": "Fotos de la Dirección de Obras Privadas (marcación de cota 10); ubicación indicada por la Dirección.",
+    "_estado": "agua",
+    "_tipo": "nov"
    }
   }
  ]
