@@ -109,7 +109,12 @@ export default function PrivateParcelData({ ncp }: { ncp: string }) {
                 {personal && o.propietario && <div>Propietario: {o.propietario}</div>}
                 {o.profesional && <div>Profesional: {o.profesional}</div>}
                 {o.constructor && <div>Constructor: {o.constructor}</div>}
-                {o.m2_total != null && <div className="text-muted-foreground">{o.m2_total} m²</div>}
+                {o.m2_total != null && (
+                  <div className="text-muted-foreground">
+                    {Number(o.m2_total).toLocaleString("es-AR", { maximumFractionDigits: 2 })} m²
+                    {Number(o.m2_total) > 20000 && <span className="text-amber-400"> · revisar dato</span>}
+                  </div>
+                )}
               </div>
             ))}
           </div>
