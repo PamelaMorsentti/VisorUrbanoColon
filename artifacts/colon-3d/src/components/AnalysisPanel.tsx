@@ -381,8 +381,10 @@ export default function AnalysisPanel({
                   terreno de 5 m armado con las curvas de nivel municipales y completado con el MDE 30 m del IGN; cero de la escala de Colón −0,26 m IGN (INA-CARU 2019).
                   No considera defensas, desagües ni la dinámica de la crecida; en los fondos de arroyos puede sobrestimar. Contraste con
                   fotos de dic. 2009 (capa "Registro crecida 2009"): coincide frente al río; en el bajo de Hernández, Evita y Vieytes el
-                  agua entró antes por desagües y la simulación lo subestima; en la costanera norte (A. Peyret, Paysandú y Belgrano) las
-                  curvas dan el terreno 1 a 3,5 m más bajo que el real y la simulación exagera.
+                  agua entró antes por desagües y la simulación lo subestima; en la costanera norte (A. Peyret, Paysandú y Belgrano) la mancha
+                  sigue la cota reglamentaria de las curvas municipales y puede diferir de la realidad por rellenos, pavimentos y
+                  obras recientes (en fotos de 2009 el terreno de algunos lotes resultó 1 a 3,5 m más alto). Las construcciones por
+                  debajo de la cota de inundación, con o sin permiso, sí quedan afectadas.
                 </p>
               </div>
             )}
