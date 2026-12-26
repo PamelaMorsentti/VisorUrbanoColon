@@ -74,7 +74,7 @@ export default function DuplicadosPanel({ isAdmin, onAbrirObra }: { isAdmin: boo
       {isAdmin && identicos && identicos.grupos > 0 && (
         <div className="flex flex-wrap items-center gap-2 rounded-lg border border-primary/30 bg-primary/5 px-3 py-2 text-[11px]" data-testid="bloque-identicos">
           <span>
-            <b>{identicos.grupos}</b> grupo(s) son copias idénticas (mismo legajo, fecha, ubicación, nomenclatura, tipo, m² y expediente).
+            <b>{identicos.grupos}</b> grupo(s) son copias idénticas (mismo legajo, fecha, ubicación, nomenclatura, m² y expediente; un dato vacío no cuenta como diferencia).
             Se borrarían <b>{identicos.obras_a_borrar}</b> copia(s), conservando en cada grupo la que tiene más datos.
           </span>
           <div className="flex-1" />

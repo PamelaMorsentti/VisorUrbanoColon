@@ -78,5 +78,5 @@ fecha sin legajos distintos, o mismo legajo, año, manzana y parcela. El admin e
 ### Fusión en bloque de copias idénticas (`08_obras_fusionar_identicas.sql`)
 
 Botón **Fusionar todas las copias idénticas** en Posibles duplicados (solo admin). Solo actúa sobre grupos
-cuyas obras coinciden en legajo, fecha, ubicación, nomenclatura, tipo, destino, m² y expediente, sin
+cuyas obras no se contradicen en legajo, fecha, ubicación, nomenclatura, m² y expediente (un dato vacío no cuenta), sin
 propietarios/profesionales/constructores distintos. Conserva la copia con más datos y borra las otras con respaldo.

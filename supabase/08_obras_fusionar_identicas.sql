@@ -1,12 +1,19 @@
 -- ═══════════════════════════════════════════════════════════════════════════════
 -- Fusión en bloque de copias idénticas (solo admin).
--- Un grupo de posibles duplicados es "idéntico" si todas sus obras tienen igual legajo,
--- fecha, ubicación, nomenclatura, tipo, destino, m² y expediente, y no tienen propietarios,
--- profesionales o constructores distintos entre sí.
+-- Un grupo de posibles duplicados es "idéntico" si sus obras no se contradicen en legajo,
+-- fecha, ubicación, nomenclatura, m², expediente, propietario, profesional ni
+-- constructor (un dato vacío en una copia no cuenta como diferencia).
 -- Se conserva la copia con más información (propietario, punto, correcciones, planilla
 -- original); las otras se borran con respaldo, igual que en la fusión manual.
 -- Requiere 07. Se puede volver a correr.
 -- ═══════════════════════════════════════════════════════════════════════════════
+
+-- Texto normalizado para comparar: sin espacios de más, minúsculas, "N°/Nº/N." iguales, vacío = nulo.
+create or replace function privado.txt_norm(t text) returns text
+language sql immutable set search_path = '' as $$
+  select nullif(regexp_replace(regexp_replace(lower(trim(coalesce(t, ''))), 'n\s*[°º.]\s*', 'nº ', 'g'), '\s+', ' ', 'g'), '')
+$$;
+revoke all on function privado.txt_norm(text) from public, anon, authenticated;
 
 create or replace function privado.obras_grupos_identicos()
 returns table (clave text, conservar uuid, borrar uuid[])
@@ -20,11 +27,18 @@ language sql stable set search_path = '' as $$
     from g
     join core.obras o on o.id = any(g.ids)
     group by g.clave, g.ids
-    having count(distinct (o.legajo_canonico, o.fecha_visado, o.raw_ubicacion, o.ncp_formatted, o.tipo,
-                           o.destino_uso, o.m2_total, o.expediente)) = 1
-       and count(distinct o.propietario) <= 1
-       and count(distinct o.profesional_proyecto) <= 1
-       and count(distinct o.constructor) <= 1
+    -- campo por campo: un dato vacío no cuenta como diferencia; se ignoran espacios y mayúsculas
+    having count(distinct privado.txt_norm(o.legajo_canonico)) <= 1
+       and count(distinct o.fecha_visado) <= 1
+       and count(distinct privado.txt_norm(o.raw_ubicacion)) <= 1
+       and count(distinct o.ncp_formatted) <= 1
+       -- tipo y destino no se comparan: las planillas y los listados los escriben distinto
+       -- ("A CONSTRUIR" / "Vivienda unifamiliar"); al fusionar se conservan los de la copia elegida
+       and count(distinct round(o.m2_total, 2)) <= 1
+       and count(distinct privado.txt_norm(o.expediente)) <= 1
+       and count(distinct privado.txt_norm(o.propietario)) <= 1
+       and count(distinct privado.txt_norm(o.profesional_proyecto)) <= 1
+       and count(distinct privado.txt_norm(o.constructor)) <= 1
   ),
   orden as (
     select i.clave, o.id,
