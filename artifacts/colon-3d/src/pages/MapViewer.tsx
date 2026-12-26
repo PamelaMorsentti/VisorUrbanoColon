@@ -16,6 +16,7 @@ import { getDensityColor } from "@/components/DensidadPanel";
 import { verdeColor, verdeStats, type VerdeData, type VerdeStats } from "@/lib/verdeCambio";
 import { fetchLecturaColon, fetchHistoricoColon, type LecturaRio, type PuntoHistorico } from "@/lib/rioUruguay";
 import { loadCrecidaData, loadCrecidaNiveles, nivelIndex, pctInundado, renderMancha, parcelaColor, type CrecidaStats } from "@/lib/crecida";
+import { tipoEdificacionLabel, origenDatoLabel } from "@/lib/catastroCodigos";
 import { loadImpermData, impermColor, impermStats, impermTooltip, sellado, type ImpermStats } from "@/lib/impermeabilizacion";
 import ParcelReport, { ReportData, LayerIntersection } from "@/components/ParcelReport";
 import BaseMapSelector, { DARK_BASE } from "@/components/BaseMapSelector";
@@ -1794,6 +1795,11 @@ export default function MapViewer() {
 
         let displayProps = { ...rawProps };
         if (layerId === "edif" || layerId === "edif_palta") {
+          displayProps = {
+            ...displayProps,
+            ...(rawProps.TIPO !== undefined ? { TIPO: tipoEdificacionLabel(rawProps.TIPO) } : {}),
+            ...(rawProps.ORIGEN !== undefined ? { ORIGEN: origenDatoLabel(rawProps.ORIGEN) } : {}),
+          };
           // eslint-disable-next-line @typescript-eslint/no-explicit-any
           const coords = (feature.geometry as any)?.coordinates?.[0];
           if (coords && (!rawProps.AREA || Number(rawProps.AREA) === 0)) {
