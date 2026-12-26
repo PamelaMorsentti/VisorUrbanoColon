@@ -13,6 +13,7 @@ export const TIPO_EDIFICACION: Record<string, string> = {
   EC: "En construcción",
   PA: "Patio abierto",
   SI: "Sin identificación",
+  NJ: "No justipreciable",
 };
 
 /** Origen del dato (campo ORIGEN), según el sistema catastral municipal. */

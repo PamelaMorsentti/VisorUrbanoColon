@@ -10,7 +10,8 @@ Método (grilla de 2 m en UTM 21S):
    municipal: CC cubierto chapa, SC semicubierto chapa, CL cubierto losa, SL semicubierto losa, CT cubierto teja,
    ST semicubierto teja, GC galpón cubierto, EC en construcción, SI sin identificación → techo. PI pileta → clase
    propia (sellada, no absorbente). PA patio abierto → no es techo (lo estima Sentinel-2 como el resto del lote).
-   Códigos sin definir (GL, GS, GT, NJ, NI, TE, TR, D, PL, T, vacío; ~230 polígonos) → techo, a confirmar.
+   NJ no justipreciable (51 polígonos) → techo. Códigos sin definir (GL, GS, GT, NI, TE, TR, D, PL, T, vacío;
+   ~175 polígonos) → techo, a confirmar.
 2. **Verde**: fracción de vegetación de cada píxel de 10 m por desmezcla lineal del NDVI entre el NDVI mediano de
    techos puros (0,09) y el percentil 95 de vegetación (0,88). La vegetación se ubica solo en la parte libre de techo.
 3. **Sin vegetación fuera de techo**: el resto (solados, cocheras, veredas internas, tierra compactada o suelo desnudo).
