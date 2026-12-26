@@ -69,13 +69,15 @@ export function AuthButton({
             <div className="text-xs font-semibold text-foreground truncate">{user.username}</div>
             {user.email && <div className="text-[10px] text-muted-foreground truncate">{user.email}</div>}
           </div>
-          <button
-            onClick={() => openExternal(dashboardUrl)}
-            className="w-full flex items-center gap-2 px-3 py-2 text-xs text-muted-foreground hover:text-foreground hover:bg-card/50 transition-colors"
-          >
-            <Eye size={12} />
-            Abrir dashboard
-          </button>
+          {(user.role === "admin" || user.role === "agente") && (
+            <button
+              onClick={() => { setMenuOpen(false); navigate("/admin/tablero"); }}
+              className="w-full flex items-center gap-2 px-3 py-2 text-xs text-muted-foreground hover:text-foreground hover:bg-card/50 transition-colors"
+            >
+              <Eye size={12} />
+              Tablero de obras
+            </button>
+          )}
           {user.role === "admin" && (
             <>
               {/* Antes eran botones flotantes sobre el mapa que tapaban menús y paneles. */}

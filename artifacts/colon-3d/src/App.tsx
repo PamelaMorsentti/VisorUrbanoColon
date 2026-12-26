@@ -5,6 +5,7 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import { AuthProvider } from "@/contexts/AuthContext";
 import MapViewer from "@/pages/MapViewer";
 import AdminObrasPage from "@/pages/AdminObrasPage";
+import TableroObrasPage from "@/pages/TableroObrasPage";
 
 const queryClient = new QueryClient();
 
@@ -13,6 +14,7 @@ function Router() {
     <Switch>
       <Route path="/" component={MapViewer} />
       <Route path="/admin/obras" component={AdminObrasPage} />
+      <Route path="/admin/tablero" component={TableroObrasPage} />
       {/* Ruta anterior (guardaba solo en el navegador): ahora abre la gestión con Supabase. */}
       <Route path="/admin/obras-manual" component={AdminObrasPage} />
     </Switch>

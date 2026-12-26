@@ -21,6 +21,8 @@ export interface ObraFila {
   lat: number | null;
   origen: string | null;
   actualizado_at: string | null;
+  /** Datos de la planilla y de la capa para ubicar a mano (manzana, parcela, partida, etc.). */
+  planilla?: Record<string, unknown> | null;
 }
 
 export interface CambioObra {
@@ -87,12 +89,14 @@ export async function guardarObra(id: string | null, form: ObraForm, motivo: str
   }
   const { data, error } = await supabase.rpc("obra_guardar", { p_id: id, p_datos: datos, p_motivo: motivo || null });
   if (error) throw err(error);
+  invalidarCapaObras();
   return String(data);
 }
 
 export async function borrarObra(id: string, motivo: string): Promise<void> {
   const { error } = await supabase.rpc("obra_borrar", { p_id: id, p_motivo: motivo });
   if (error) throw err(error);
+  invalidarCapaObras();
 }
 
 export async function historialObra(id: string): Promise<CambioObra[]> {
@@ -101,20 +105,49 @@ export async function historialObra(id: string): Promise<CambioObra[]> {
   return (data ?? []) as CambioObra[];
 }
 
-/**
- * Obras cargadas desde el visor (Supabase), para sumarlas a la capa de obras del mapa.
- * Solo usuarios con rol; null si no hay sesión, acceso o datos.
- */
-export async function obrasCargadasEnVisor(): Promise<GeoJSON.Feature[]> {
-  const fc = await obrasPuntos();
-  return (fc?.features ?? []).filter(f => (f.properties as Record<string, unknown> | null)?.origen === "carga_visor");
+// Caché de la capa (≈0,6 MB comprimida): una descarga por visita y usuario, renovada cada
+// 10 minutos o al guardar/borrar una obra. Evita gastar la transferencia del plan de Supabase
+// cada vez que se cambia un filtro del mapa.
+const MAPA_TTL_MS = 10 * 60 * 1000;
+let mapaCache: { clave: string; hora: number; datos: Promise<GeoJSON.FeatureCollection | null> } | null = null;
+
+export function invalidarCapaObras() {
+  mapaCache = null;
 }
 
-export async function obrasPuntos(): Promise<GeoJSON.FeatureCollection | null> {
+/** Capa de obras del mapa desde Supabase (todos los usuarios; datos personales solo con rol). */
+export async function obrasMapa(): Promise<GeoJSON.FeatureCollection | null> {
   const { data: s } = await supabase.auth.getSession();
-  if (!s.session) return null;
-  const { data, error } = await supabase.rpc("obras_puntos");
-  if (error || !data) return null;
-  const fc = data as GeoJSON.FeatureCollection;
-  return Array.isArray(fc.features) && fc.features.length > 0 ? fc : null;
+  const clave = s.session?.user.id ?? "anon";
+  if (mapaCache && mapaCache.clave === clave && Date.now() - mapaCache.hora < MAPA_TTL_MS) return mapaCache.datos;
+  const datos = (async () => {
+    const { data, error } = await supabase.rpc("obras_mapa");
+    if (error || !data) return null;
+    const fc = data as GeoJSON.FeatureCollection;
+    return Array.isArray(fc.features) && fc.features.length > 0 ? fc : null;
+  })();
+  mapaCache = { clave, hora: Date.now(), datos };
+  datos.then(d => { if (!d && mapaCache?.datos === datos) mapaCache = null; }).catch(() => { mapaCache = null; });
+  return datos;
+}
+
+export interface Tablero {
+  actualizado: string;
+  totales: Record<string, number | null>;
+  por_anio: { anio: number; obras: number; m2: number }[];
+  por_destino: { nombre: string; obras: number; m2: number }[];
+  por_zona: { nombre: string; obras: number; m2: number }[];
+  por_origen: { nombre: string; obras: number; sin_punto: number }[];
+  calidad: Record<string, number>;
+  sin_ubicar: { id: string; legajo: string | null; anio: number | null; ubicacion: string | null; ncp: string | null }[];
+  ultimos_cambios: { obra_id: string; legajo: string | null; campo: string; usuario: string; fecha: string; motivo: string | null }[];
+  consultas: { email: string; tipo: string; clave: string | null; fecha: string }[] | null;
+  consultas_por_usuario: { email: string; consultas: number; ultima: string }[] | null;
+  borradas: number | null;
+}
+
+export async function tableroObras(): Promise<Tablero> {
+  const { data, error } = await supabase.rpc("tablero_obras");
+  if (error) throw err(error);
+  return data as Tablero;
 }

@@ -55,3 +55,15 @@ Pantalla del visor: menú del usuario → **Gestión de obras** (`/admin/obras`)
 - Cada borrado guarda la obra completa (con su historial) en `privado.obras_borradas`.
 - Las obras cargadas desde el visor (`source_file = 'carga_visor'`) se suman a la capa de obras
   del mapa para los usuarios con rol.
+
+## Capa de obras en vivo y tablero (`05` y `06`)
+
+1. `05_capa_obras_en_base.sql`: columnas nuevas en `core.obras`, tabla `core.obras_capa_import`,
+   funciones `obras_mapa()` (capa del mapa), `tablero_obras()` y `obras_buscar()` con datos de planilla.
+2. Importar `obras_capa_import.csv` (generado con `scripts/obras/exportar_capa_obras_csv.py`) en
+   **Table Editor → core → obras_capa_import → Import data from CSV**.
+3. `06_capa_obras_fusionar.sql`: vincula los puntos con las obras existentes y agrega las históricas.
+
+Desde entonces el mapa lee las obras de Supabase (una descarga por visita, caché de 10 minutos);
+si la base no responde, usa el archivo fijo `public/data/planos/obras-*.geojson` como respaldo.
+El tablero está en `/admin/tablero` (admin y agente).

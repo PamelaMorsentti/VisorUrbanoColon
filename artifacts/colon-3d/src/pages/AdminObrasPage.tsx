@@ -74,7 +74,20 @@ export default function AdminObrasPage() {
     }
   }, []);
 
-  useEffect(() => { if (puedeVer) void buscar(""); }, [puedeVer, buscar]);
+  useEffect(() => {
+    if (!puedeVer) return;
+    const inicial = new URLSearchParams(window.location.search).get("q") ?? "";
+    setQ(inicial);
+    void buscar(inicial);
+  }, [puedeVer, buscar]);
+
+  // Enlace directo a una obra (?q=<id> desde el tablero): abrirla.
+  useEffect(() => {
+    const inicial = new URLSearchParams(window.location.search).get("q") ?? "";
+    if (/^[0-9a-f-]{36}$/i.test(inicial) && lista.length === 1 && lista[0].id === inicial && !seleccion && !nueva) {
+      setSeleccion(lista[0]); setForm(filaAForm(lista[0]));
+    }
+  }, [lista, seleccion, nueva]);
 
   const abrir = (o: ObraFila) => {
     setSeleccion(o);
@@ -206,6 +219,7 @@ export default function AdminObrasPage() {
               />
             </div>
             <button type="submit" className="px-3 py-1.5 text-xs rounded-lg border border-border bg-card hover:text-foreground text-muted-foreground">Buscar</button>
+            <button type="button" onClick={() => { setQ("sin ubicar"); void buscar("sin ubicar"); }} className="px-2.5 py-1.5 text-xs rounded-lg border border-amber-500/30 text-amber-300 hover:bg-amber-500/10" title="Obras sin punto en el mapa">Sin ubicar</button>
           </form>
           <div className="px-3 pb-1 text-[10px] text-muted-foreground">
             {buscando ? "Buscando…" : `${lista.length} obra(s)${lista.length >= 150 ? " — se muestran las primeras 150, afiná la búsqueda" : ""}`}
@@ -280,6 +294,9 @@ export default function AdminObrasPage() {
                     </button>
                   )}
                 </div>
+                {!nueva && seleccion?.planilla && Object.keys(seleccion.planilla).length > 0 && (
+                  <DatosPlanilla planilla={seleccion.planilla} />
+                )}
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                   <label className="sm:col-span-3">
                     <span className="block text-[10px] font-semibold text-muted-foreground uppercase tracking-wider mb-1">Nomenclatura catastral</span>
@@ -366,6 +383,13 @@ export default function AdminObrasPage() {
       {mapaAbierto && (
         <ParcelPickerMap
           ncpInicial={form.ncp || undefined}
+          datos={{
+            legajo: form.legajo || seleccion?.legajo,
+            ubicacion: form.ubicacion || seleccion?.ubicacion,
+            direccion: form.direccion_obra || null,
+            ncp: form.ncp || seleccion?.ncp,
+            planilla: seleccion?.planilla ?? null,
+          }}
           lonInicial={form.lon ? Number(form.lon) : null}
           latInicial={form.lat ? Number(form.lat) : null}
           onCerrar={() => setMapaAbierto(false)}
@@ -375,6 +399,30 @@ export default function AdminObrasPage() {
           }}
         />
       )}
+    </div>
+  );
+}
+
+const ETIQUETAS_PLANILLA: [string, string][] = [
+  ["manzana", "Manzana (planilla)"], ["parcela", "Parcela (planilla)"], ["ex_quinta", "Ex quinta"],
+  ["concesion", "Concesión"], ["partida_municipal", "Partida municipal"], ["partida_provincial", "Partida provincial"],
+  ["plano_de_mensura", "Plano de mensura"], ["ubicacion_planilla", "Ubicación (planilla)"],
+  ["calidad_ubicacion", "Calidad de ubicación"], ["ubicado_por", "Ubicada por"],
+];
+
+/** Datos de la planilla original útiles para ubicar la obra a mano. */
+function DatosPlanilla({ planilla }: { planilla: Record<string, unknown> }) {
+  const nom = planilla.nomenclatura as Record<string, number> | undefined;
+  const filas = ETIQUETAS_PLANILLA.filter(([k]) => planilla[k] != null && planilla[k] !== "");
+  return (
+    <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-0.5 text-[11px] rounded-md bg-black/20 px-2.5 py-2" data-testid="datos-planilla">
+      {nom && (
+        <div className="sm:col-span-2"><span className="text-muted-foreground">Nomenclatura:</span>{" "}
+          Sec {nom.seccion} · Gr {nom.grupo} · Mz {nom.manzana} · Pc {nom.parcela}</div>
+      )}
+      {filas.map(([k, l]) => (
+        <div key={k} className="min-w-0 truncate"><span className="text-muted-foreground">{l}:</span> {String(planilla[k])}</div>
+      ))}
     </div>
   );
 }
