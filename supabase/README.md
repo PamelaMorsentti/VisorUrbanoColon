@@ -80,3 +80,5 @@ fecha sin legajos distintos, o mismo legajo, año, manzana y parcela. El admin e
 Botón **Fusionar todas las copias idénticas** en Posibles duplicados (solo admin). Solo actúa sobre grupos
 cuyas obras no se contradicen en legajo, fecha, ubicación, nomenclatura, m² y expediente (un dato vacío no cuenta), sin
 propietarios/profesionales/constructores distintos. Conserva la copia con más datos y borra las otras con respaldo.
+`09_identicas_criterio_ampliado.sql` amplía el criterio: expediente comparado por sus dígitos, nomenclatura
+con o sin sección/grupo (queda la completa) y m² con hasta 0,5 m² de diferencia.
