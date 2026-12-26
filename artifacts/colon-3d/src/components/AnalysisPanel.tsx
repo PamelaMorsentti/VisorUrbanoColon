@@ -2,7 +2,7 @@ import { useState, useCallback } from "react";
 import { X, BarChart2, PieChart, TrendingUp, Map, FileSpreadsheet, ChevronRight, Loader2, Download, Compass, Trees, Droplets, Waves } from "lucide-react";
 import { VERDE_LEGEND, type VerdeStats } from "@/lib/verdeCambio";
 import { CRECIDA_LEGEND, NIVEL_MIN, NIVEL_MAX, type CrecidaStats } from "@/lib/crecida";
-import { NIVEL_ALERTA, NIVEL_EVACUACION, NIVEL_RECORD, NIVEL_2009, cotaIgn, type LecturaRio, type PuntoHistorico } from "@/lib/rioUruguay";
+import { NIVEL_ALERTA, NIVEL_EVACUACION, NIVEL_RECORD, NIVEL_2009, NIVEL_2024, cotaIgn, type LecturaRio, type PuntoHistorico } from "@/lib/rioUruguay";
 import { IMPERM_LEGEND, type ImpermStats, type ImpermResumen } from "@/lib/impermeabilizacion";
 import { EXPLORE_INDICATORS, CANOPY_LEGEND, type ExploreIndicator, type LegendItem } from "@/lib/parcelInsights";
 
@@ -356,6 +356,7 @@ export default function AnalysisPanel({
                         ...(crecidaLectura ? [{ l: "Actual", v: crecidaLectura.altura }] : []),
                         { l: `Alerta ${NIVEL_ALERTA.toFixed(2)}`, v: NIVEL_ALERTA },
                         { l: `Evacuación ${NIVEL_EVACUACION.toFixed(2)}`, v: NIVEL_EVACUACION },
+                        { l: `2024: ${NIVEL_2024.toFixed(2)}`, v: NIVEL_2024 },
                         { l: `Dic. 2009: ${NIVEL_2009.toFixed(2)}`, v: NIVEL_2009 },
                         { l: `Récord ${NIVEL_RECORD.toFixed(2)} (ene. 2016)`, v: NIVEL_RECORD },
                       ].map((b) => (
