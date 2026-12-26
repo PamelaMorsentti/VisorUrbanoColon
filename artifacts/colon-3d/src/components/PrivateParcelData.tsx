@@ -102,6 +102,9 @@ export default function PrivateParcelData({ ncp }: { ncp: string }) {
                 <div className="text-foreground">
                   {o.legajo ? `Legajo ${o.legajo}` : "Sin legajo"}
                   {o.fecha_visado && <span className="text-muted-foreground"> · {o.fecha_visado}</span>}
+                  {o.coincidencia === "aproximada" && (
+                    <span className="text-amber-400" title="La nomenclatura de la planilla de obras no tiene sección; se asoció por manzana y parcela."> · coincidencia aprox.</span>
+                  )}
                 </div>
                 {(o.tipo || o.destino_uso) && (
                   <div className="text-muted-foreground">{[o.tipo, o.destino_uso].filter(Boolean).join(" · ")}</div>
