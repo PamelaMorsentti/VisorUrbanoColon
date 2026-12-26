@@ -219,8 +219,20 @@ function parseNumeric(value: string): number {
   const raw = value.trim();
   if (!raw) return 0;
 
+  // Celdas con sumas u operaciones ("132+116+27,3+1,03/2"): calcular término a término.
+  const compact = raw.replace(/\s+/g, "").replace(/(m2|m²|mts?)$/i, "");
+  if (/^[0-9.,()]+([+\-*/][0-9.,()]+)+$/.test(compact)) {
+    const expr = compact.replace(/[0-9.,]+/g, (tok) => String(parseNumeric(tok)));
+    if (/^[0-9.+\-*/()]+$/.test(expr)) {
+      try {
+        const r = Function(`"use strict"; return (${expr});`)() as unknown;
+        if (typeof r === "number" && Number.isFinite(r)) return Math.round(r * 100) / 100;
+      } catch { /* expresión inválida: seguir con la lectura simple */ }
+    }
+  }
+
   // Keep only characters that can participate in a numeric literal.
-  const cleaned = raw.replace(/\s+/g, "").replace(/[^0-9,.-]/g, "");
+  const cleaned = compact.replace(/[^0-9,.-]/g, "");
   if (!cleaned) return 0;
 
   const lastComma = cleaned.lastIndexOf(",");
@@ -257,8 +269,8 @@ function parseNumeric(value: string): number {
       } else if (fractionPart.length > 3 || fractionPart.length <= 2) {
         normalized = `${integerPart}.${fractionPart}`;
       } else {
-        // 3 digits after separator is usually a thousands separator in this dataset.
-        normalized = `${integerPart}${fractionPart}`;
+        // En las planillas de obras los m² se cargan con 3 decimales ("556.045" = 556,045 m²).
+        normalized = `${integerPart}.${fractionPart}`;
       }
     }
   }
