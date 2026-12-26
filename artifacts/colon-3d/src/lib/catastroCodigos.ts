@@ -14,6 +14,7 @@ export const TIPO_EDIFICACION: Record<string, string> = {
   PA: "Patio abierto",
   SI: "Sin identificación",
   NJ: "No justipreciable",
+  D: "Demolido",
 };
 
 /** Origen del dato (campo ORIGEN), según el sistema catastral municipal. */
