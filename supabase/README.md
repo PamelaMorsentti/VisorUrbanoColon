@@ -67,3 +67,10 @@ Pantalla del visor: menú del usuario → **Gestión de obras** (`/admin/obras`)
 Desde entonces el mapa lee las obras de Supabase (una descarga por visita, caché de 10 minutos);
 si la base no responde, usa el archivo fijo `public/data/planos/obras-*.geojson` como respaldo.
 El tablero está en `/admin/tablero` (admin y agente).
+
+## Posibles duplicados (`07_obras_duplicados.sql`)
+
+Gestión de obras → **Posibles duplicados** (también desde el tablero). Grupos por misma nomenclatura y
+fecha sin legajos distintos, o mismo legajo, año, manzana y parcela. El admin elige qué obra conservar:
+**Fusionar** completa sus campos vacíos con los de las otras y borra las otras (respaldo en
+`privado.obras_borradas`, cambios en el historial). **No es duplicado** oculta el grupo.

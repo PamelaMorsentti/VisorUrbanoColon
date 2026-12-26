@@ -151,3 +151,51 @@ export async function tableroObras(): Promise<Tablero> {
   if (error) throw err(error);
   return data as Tablero;
 }
+
+export interface ObraDuplicada {
+  id: string;
+  legajo: string | null;
+  expediente: string | null;
+  fecha_visado: string | null;
+  tipo: string | null;
+  destino_uso: string | null;
+  ubicacion: string | null;
+  ncp: string | null;
+  m2_total: number | null;
+  profesional: string | null;
+  constructor: string | null;
+  tiene_propietario: boolean;
+  tiene_punto: boolean;
+  origen: string | null;
+  cambios: number;
+}
+
+export interface GrupoDuplicado {
+  clave: string;
+  criterio: string;
+  cantidad: number;
+  obras: ObraDuplicada[];
+}
+
+export async function obrasDuplicadas(limite = 200): Promise<GrupoDuplicado[]> {
+  const { data, error } = await supabase.rpc("obras_duplicados", { p_limite: limite });
+  if (error) throw err(error);
+  return (data ?? []) as GrupoDuplicado[];
+}
+
+export async function cantidadDuplicados(): Promise<number | null> {
+  const { data, error } = await supabase.rpc("obras_duplicados_cantidad");
+  if (error) return null;
+  return typeof data === "number" ? data : null;
+}
+
+export async function fusionarObras(conservar: string, borrar: string[], motivo: string): Promise<void> {
+  const { error } = await supabase.rpc("obras_fusionar", { p_conservar: conservar, p_borrar: borrar, p_motivo: motivo || null });
+  if (error) throw err(error);
+  invalidarCapaObras();
+}
+
+export async function marcarNoDuplicado(clave: string): Promise<void> {
+  const { error } = await supabase.rpc("obras_no_duplicado", { p_clave: clave });
+  if (error) throw err(error);
+}
