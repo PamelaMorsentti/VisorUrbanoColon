@@ -38,3 +38,20 @@ Capa `registro_crecida_2009.geojson`: 4 esquinas fotografiadas el 04/12/2009 por
   parte (Bernard y Vieytes, a 9,28 m, quedó seco), probablemente por los desagües pluviales.
 - Las fotos IMG_4247–4411 tienen fecha de cámara 30/12/2009 pero muestran calles navegables, incompatible con la
   máxima de diciembre después del pico: la fecha de esa cámara probablemente esté mal.
+
+### Fotos del 27/11/2009 (marcación de cota 10)
+Río ≈ 9,86 m (máxima de noviembre) → agua ≈ 9,60 m IGN. Las marcas naranjas de cota 10 en postes, medianera y
+columna quedan ~0,3–0,4 m sobre el agua: la marcación municipal concuerda con el IGN y con el cero de escala usado.
+Terreno estimado = 9,60 − profundidad observada (±0,3 m):
+
+| Punto | Curvas | Foto | Error de las curvas |
+|---|---|---|---|
+| Paysandú y Belgrano | 7,01 | ≈ 8,70 | −1,7 m |
+| Belgrano 432 | 8,00 | ≈ 9,10 | −1,1 m |
+| Edificio sobre A. Peyret | 5,68 | ≈ 9,20 | −3,5 m |
+| A. Peyret y Bvard. Gaillard | 5,32 | ≈ 8,95 | −3,6 m |
+| 3 de Febrero 395 y Rocamora | 8,81 | ≈ 9,10 | −0,3 m |
+| Bvard. Gaillard y 3 de Febrero | 8,26 | ≈ 8,85 | −0,6 m |
+
+En la franja de la costanera norte las curvas de nivel están desactualizadas (rellenos posteriores al relevamiento
+o curvas del antiguo barranco) y la simulación exagera la inundación. Hacia el interior (3 de Febrero) coinciden.

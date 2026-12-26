@@ -240,7 +240,7 @@ export const LAYERS: LayerDef[] = [
     color: "#2563eb",
     defaultVisible: false,
     group: "Topografía",
-    description: "Esquinas fotografiadas el 04/12/2009, un día después del pico de 10,20 m: azul = agua, celeste = borde del agua, gris = seco. Sirve para contrastar la simulación de crecida.",
+    description: "Puntos fotografiados en la crecida de 2009 (27/11, río ≈ 9,86 m, con marcas de cota 10; y 04/12, después del pico de 10,20 m): azul = agua, celeste = borde del agua, gris = seco. Sirve para contrastar la simulación de crecida.",
   },
   {
     id: "edif",
