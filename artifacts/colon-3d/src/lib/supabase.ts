@@ -37,6 +37,8 @@ export interface ObraDeParcela {
   constructor: string | null;
   ubicacion: string | null;
   m2_total: number | null;
+  /** 'exacta' o 'aproximada' (nomenclatura de la planilla sin sección). */
+  coincidencia?: string | null;
 }
 
 function mensajeError(err: { message?: string; code?: string } | null): string {
