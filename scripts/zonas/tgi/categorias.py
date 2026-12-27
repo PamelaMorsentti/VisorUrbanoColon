@@ -11,7 +11,7 @@ fw=Transformer.from_crs(4326,32721,always_xy=True).transform; bw=Transformer.fro
 D='/home/claude/visorurbanocolon/artifacts/colon-3d/public/data'
 I=pickle.load(open('infra.pkl','rb'))
 from shapely import prepare
-pav=unary_union(list(I['pav'].values())).buffer(6); cordb=I['cordon'].buffer(14); prepare(pav); prepare(cordb)
+pav=unary_union([v for k,v in I['pav'].items() if k in I['PAVIMENTO']]).buffer(6); cordb=unary_union(list(I['cordon'].values())).buffer(14); prepare(pav); prepare(cordb)
 calles=[]
 for f in json.load(open(D+'/Calle.geojson'))['features']:
     g=transform(fw,shape(f['geometry']))
