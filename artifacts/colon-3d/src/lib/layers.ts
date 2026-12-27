@@ -324,6 +324,29 @@ export const LAYERS: LayerDef[] = [
     description: "Zonas urbanas según Ordenanza 130/22",
     labelZoom: 14,
   },
+  {
+    id: "zona_actividades",
+    label: "Zona 1 de actividades económicas (Art. 225)",
+    source: "zona_actividades",
+    file: "zona_actividades_z1.geojson",
+    type: "fill",
+    color: "#a855f7",
+    defaultVisible: false,
+    group: "Zonificación",
+    description: "Parcelas en Zona 1 de la tasa a las actividades (Código Tributario, parte impositiva dic. 2026). El resto de la ciudad es Zona 2.",
+  },
+  {
+    id: "zonas_arbolado",
+    label: "Sectores de arbolado (Ord. 54/2017)",
+    source: "zonas_arbolado",
+    file: "zonas_arbolado.geojson",
+    type: "fill",
+    color: "#22c55e",
+    defaultVisible: false,
+    group: "Verde urbano",
+    description: "Sectores del plano de arbolado con las especies permitidas o sugeridas en cada uno",
+    labelZoom: 14,
+  },
   // ── POIs OpenStreetMap ─────────────────────────────────────────────────────
   {
     id: "osm_culto",
@@ -446,11 +469,6 @@ export const LAYERS: LayerDef[] = [
     labelZoom: 16,
   },
 ];
-
-// TODO: Zonas tributarias (Ord. 2/2025 Art. 225) - datos guardados en:
-//   public/data/zona_tributaria_actividades_z1_z2.geojson  (poligonos preliminares)
-//   public/data/zona_tributaria_ejes_z1.geojson            (ejes divisorios)
-// Pendiente: dibujar poligonos definitivos a partir de los ejes y reintegrar al catalogo.
 
 export const LAYER_GROUPS = ["Catastro", "Infraestructura", "Topografía", "Edificios", "Verde urbano", "Zonificación", "POIs"];
 
