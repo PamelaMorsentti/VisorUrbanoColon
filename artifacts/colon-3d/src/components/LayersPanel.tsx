@@ -163,6 +163,19 @@ export default function LayersPanel({ visibleLayers, onToggleLayer, isOpen, onCl
                           </span>
                         </div>
 
+                        {isVisible && layer.legend && layer.legend.length > 0 && (
+                          <div className="mx-4 mb-2 px-2 py-1.5 rounded bg-black/30 border border-white/5">
+                            <div className="grid grid-cols-2 gap-x-3 gap-y-1">
+                              {layer.legend.map(entry => (
+                                <div key={entry.label} className="flex items-center gap-1.5 min-w-0">
+                                  <div className="w-3 h-1.5 rounded-sm flex-shrink-0" style={{ background: entry.color }} />
+                                  <span className="text-[10px] text-muted-foreground truncate leading-tight">{entry.label}</span>
+                                </div>
+                              ))}
+                            </div>
+                          </div>
+                        )}
+
                         {layer.id === "manzana" && isVisible && manzanaOptionsOpen && (
                           <div className="mx-4 mb-2 px-2 py-2 rounded bg-black/35 border border-white/10">
                             <p className="text-[10px] text-white/70 mb-1">Modo visual de manzanas</p>

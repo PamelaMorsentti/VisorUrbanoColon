@@ -11,6 +11,8 @@ export interface LayerDef {
   lazy?: boolean;
   labelZoom?: number;
   adminOnly?: boolean;
+  /** Colores por categoría, mostrados en el panel cuando la capa está activa */
+  legend?: Array<{ color: string; label: string }>;
 }
 
 export const COLON_CENTER: [number, number] = [-58.1417, -32.2292];
@@ -151,7 +153,27 @@ export const LAYERS: LayerDef[] = [
     color: "#64748b",
     defaultVisible: false,
     group: "Infraestructura",
-    description: "Hormigón, asfáltico, articulado, asfalto en caliente y en frío; también las calles de ripio. Plano municipal 13/06/2023.",
+    description: "351 cuadras pavimentadas (35,4 km) y 78 de ripio (6,4 km), según el plano municipal del 13/06/2023. Ubicación aproximada: el plano es esquemático.",
+    legend: [
+      { color: "#22c55e", label: "Hormigón · 3,0 km" }, { color: "#22d3ee", label: "Asfáltico · 4,5 km" },
+      { color: "#e879f9", label: "Articulado · 9,0 km" }, { color: "#3b82f6", label: "En frío · 15,2 km" },
+      { color: "#ef4444", label: "Caliente · 3,7 km" }, { color: "#a3a635", label: "Ripio · 6,4 km" },
+    ],
+  },
+  {
+    id: "red_agua",
+    label: "Red de agua (plano municipal)",
+    source: "red_agua",
+    file: "red_agua.geojson",
+    type: "line",
+    color: "#3b82f6",
+    defaultVisible: false,
+    group: "Infraestructura",
+    description: "137 km de cañerías con material, diámetro y año de ejecución (plano actualizado 29/11/2021). Ubicación aproximada: el plano es esquemático.",
+    legend: [
+      { color: "#3b82f6", label: "PVC · 106 km" }, { color: "#ef4444", label: "Asb. cemento · 27 km" },
+      { color: "#a855f7", label: "Acero · 2,7 km" }, { color: "#f97316", label: "A ejecutar · 1,2 km" },
+    ],
   },
   {
     id: "cordon_cuneta",
@@ -162,7 +184,12 @@ export const LAYERS: LayerDef[] = [
     color: "#2563eb",
     defaultVisible: false,
     group: "Infraestructura",
-    description: "Cuadras con cordón cuneta, con la obra y el año del plano municipal (actualizado 29/11/2021).",
+    description: "757 cuadras con cordón cuneta (75 km), con la obra y el año del plano municipal (actualizado 29/11/2021).",
+    legend: [
+      { color: "#06b6d4", label: "Sin año · 46,7 km" }, { color: "#facc15", label: "2005–09 · 8,7 km" },
+      { color: "#22c55e", label: "2010–13 · 9,9 km" }, { color: "#f97316", label: "2014–17 · 7,2 km" },
+      { color: "#ec4899", label: "2018–21 · 2,8 km" },
+    ],
   },
   {
     id: "enersa_mt_13_2",
@@ -367,6 +394,10 @@ export const LAYERS: LayerDef[] = [
     defaultVisible: false,
     group: "Zonificación",
     description: "A: cordón y pavimento · B: cordón · C: resto urbano · D: productivo y periurbano. Estimadas desde los planos de cordón cuneta y pavimento.",
+    legend: [
+      { color: "#dc2626", label: "A" }, { color: "#f59e0b", label: "B" },
+      { color: "#3b82f6", label: "C" }, { color: "#94a3b8", label: "D" },
+    ],
   },
   {
     id: "zonas_arbolado",
