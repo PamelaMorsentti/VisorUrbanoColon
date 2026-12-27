@@ -161,6 +161,21 @@ export const LAYERS: LayerDef[] = [
     ],
   },
   {
+    id: "red_agua",
+    label: "Red de agua (plano municipal)",
+    source: "red_agua",
+    file: "red_agua.geojson",
+    type: "line",
+    color: "#3b82f6",
+    defaultVisible: false,
+    group: "Infraestructura",
+    description: "137 km de cañerías con material, diámetro y año de ejecución (plano actualizado 29/11/2021). Ubicación aproximada: el plano es esquemático.",
+    legend: [
+      { color: "#3b82f6", label: "PVC · 106 km" }, { color: "#ef4444", label: "Asb. cemento · 27 km" },
+      { color: "#a855f7", label: "Acero · 2,7 km" }, { color: "#f97316", label: "A ejecutar · 1,2 km" },
+    ],
+  },
+  {
     id: "cordon_cuneta",
     label: "Cordón cuneta por cuadra",
     source: "cordon_cuneta",
