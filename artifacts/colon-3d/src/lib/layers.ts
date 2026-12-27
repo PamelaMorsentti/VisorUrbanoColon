@@ -336,6 +336,17 @@ export const LAYERS: LayerDef[] = [
     description: "Parcelas en Zona 1 de la tasa a las actividades (Código Tributario, parte impositiva dic. 2026). El resto de la ciudad es Zona 2.",
   },
   {
+    id: "categorias_tgi",
+    label: "Categorías de la Tasa General Inmobiliaria (Art. 219)",
+    source: "categorias_tgi",
+    file: "categorias_tgi.geojson",
+    type: "fill",
+    color: "#dc2626",
+    defaultVisible: false,
+    group: "Zonificación",
+    description: "A: cordón y pavimento · B: cordón · C: resto urbano · D: productivo y periurbano. Estimadas desde los planos de cordón cuneta y pavimento.",
+  },
+  {
     id: "zonas_arbolado",
     label: "Sectores de arbolado (Ord. 54/2017)",
     source: "zonas_arbolado",
