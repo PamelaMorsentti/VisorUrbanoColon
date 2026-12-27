@@ -1046,18 +1046,40 @@ function getWorkM2Relevado(props: Record<string, unknown>): number {
   return vivienda + local;
 }
 
-function getWorkDeclaration(props: Record<string, unknown>): {
-  relevamiento: boolean;
-  nueva: boolean;
-  ampliacion: boolean;
-  proyectada: boolean;
-} {
+// Columnas de intervención de la planilla (Relevamiento, A construir, etc.):
+// vienen marcadas con 1, "x" o la cantidad de unidades ("2", "3 unidades").
+function declarationMark(value: unknown): { marked: boolean; units: number | null } {
+  const v = String(value ?? "").trim().replace(/^[´'`]+/, "");
+  if (!v || /^columna/i.test(v) || /^(0|no|false)$/i.test(v)) return { marked: false, units: null };
+  const m = v.match(/^(\d+)/);
+  const n = m ? Number(m[1]) : null;
+  if (n === 0) return { marked: false, units: null };
+  return { marked: true, units: n !== null && n > 1 && /^\d+(\s*unidad(es)?)?$/i.test(v) ? n : null };
+}
+
+function getWorkDeclaration(props: Record<string, unknown>) {
   return {
-    relevamiento: isTruthyFlag(props.relevamiento_o_existente),
-    nueva: isTruthyFlag(props.a_contruir_obra_nueva),
-    ampliacion: isTruthyFlag(props.ampliacion_de_obra_existente),
-    proyectada: isTruthyFlag(props.proyectado_no_iniciado),
+    relevamiento: declarationMark(props.relevamiento_o_existente).marked,
+    nueva: declarationMark(props.a_contruir_obra_nueva).marked,
+    ampliacion: declarationMark(props.ampliacion_de_obra_existente).marked,
+    proyectada: declarationMark(props.proyectado_no_iniciado).marked,
   };
+}
+
+function getWorkDeclarationItems(props: Record<string, unknown>): string[] {
+  const items: Array<[unknown, string]> = [
+    [props.relevamiento_o_existente, "Relevamiento"],
+    [props.a_contruir_obra_nueva, "Obra nueva"],
+    [props.ampliacion_de_obra_existente, "Ampliación"],
+    [props.proyectado_no_iniciado, "Proyectada no iniciada"],
+    [props.proximo_a_inaugurar, "Próx. a inaugurar"],
+  ];
+  const out: string[] = [];
+  for (const [value, label] of items) {
+    const mark = declarationMark(value);
+    if (mark.marked) out.push(mark.units ? `${label} (${mark.units} unidades)` : label);
+  }
+  return out;
 }
 
 function getPresetYears(allYears: number[], preset: Exclude<ObrasYearPreset, "custom">): number[] {
@@ -1156,7 +1178,6 @@ function popupForWorkFeature(props: Record<string, unknown>, level: PublicationL
   const zona = nonEmptyText(props.zonificacion ?? props.zona, "Sin zonificacion");
   const m2Construir = getWorkM2(props);
   const m2Relevado = getWorkM2Relevado(props);
-  const declaration = getWorkDeclaration(props);
   const status = nonEmptyText(props.location_verification_status ?? props.estado_verificacion);
   const legajo = nonEmptyText(props.legajo_canonico);
   const ncp = nonEmptyText(props.ncp_formatted ?? props.ncp);
@@ -1178,11 +1199,7 @@ function popupForWorkFeature(props: Record<string, unknown>, level: PublicationL
     ?? props.visado_condiciones
     ?? props.raw__visado,
   );
-  const declarationItems: string[] = [];
-  if (declaration.relevamiento) declarationItems.push("Relevamiento");
-  if (declaration.nueva) declarationItems.push("Obra nueva");
-  if (declaration.ampliacion) declarationItems.push("Ampliacion");
-  if (declaration.proyectada) declarationItems.push("Proyectada no iniciada");
+  const declarationItems = getWorkDeclarationItems(props);
 
   let html = `<div style="min-width:220px">`
     + `<div style="font-weight:700;margin-bottom:4px">${title}</div>`
