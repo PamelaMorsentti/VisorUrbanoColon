@@ -23,6 +23,60 @@ export interface ObraFila {
   actualizado_at: string | null;
   /** Datos de la planilla y de la capa para ubicar a mano (manzana, parcela, partida, etc.). */
   planilla?: Record<string, unknown> | null;
+  anio?: number | null;
+  estado?: string | null;
+  condicion?: string | null;
+  m2_antecedente?: number | null;
+  /** Parcelas del legajo (una por fila de la planilla). */
+  parcelas?: ParcelaObra[] | null;
+}
+
+export interface ParcelaObra {
+  id: string;
+  orden: number;
+  ncp?: string | null;
+  partida_municipal?: string | null;
+  partida_provincial?: string | null;
+  plano_mensura?: string | null;
+  concesion?: string | null;
+  ex_quinta?: string | null;
+  manzana?: string | null;
+  parcela?: string | null;
+  ubicacion?: string | null;
+  zonificacion?: string | null;
+  m2_antecedente_vivienda?: number | null;
+  m2_antecedente_local?: number | null;
+  m2_relevado_vivienda?: number | null;
+  m2_relevado_local?: number | null;
+  m2_a_construir_vivienda?: number | null;
+  m2_a_construir_local?: number | null;
+  terreno?: number | null;
+  fos?: number | null;
+  fot?: number | null;
+  observaciones?: string | null;
+  lon?: number | null;
+  lat?: number | null;
+  ubicado_por?: string | null;
+  nomenclatura?: Record<string, number> | null;
+}
+
+/** Datos de una parcela en el formato que usa el selector de mapa. */
+export function parcelaParaSelector(p: ParcelaObra): Record<string, unknown> {
+  const o: Record<string, unknown> = {
+    manzana: p.manzana, parcela: p.parcela, ex_quinta: p.ex_quinta, concesion: p.concesion,
+    partida_municipal: p.partida_municipal, partida_provincial: p.partida_provincial,
+    plano_de_mensura: p.plano_mensura, ubicacion_planilla: p.ubicacion, ubicado_por: p.ubicado_por,
+  };
+  if (p.nomenclatura) o.nomenclatura = p.nomenclatura;
+  return Object.fromEntries(Object.entries(o).filter(([, v]) => v != null && v !== ""));
+}
+
+export async function ubicarParcela(id: string, ncp: string | null, lon: number | null, lat: number | null, motivo: string): Promise<void> {
+  const { error } = await supabase.rpc("obra_parcela_ubicar", {
+    p_parcela_id: id, p_ncp: ncp, p_lon: lon, p_lat: lat, p_motivo: motivo || null,
+  });
+  if (error) throw err(error);
+  invalidarCapaObras();
 }
 
 export interface CambioObra {
@@ -134,7 +188,7 @@ export async function obrasMapa(): Promise<GeoJSON.FeatureCollection | null> {
 export interface Tablero {
   actualizado: string;
   totales: Record<string, number | null>;
-  por_anio: { anio: number; obras: number; m2: number }[];
+  por_anio: { anio: number; obras: number; m2: number; m2_relevado?: number; m2_antecedente?: number }[];
   por_destino: { nombre: string; obras: number; m2: number }[];
   por_zona: { nombre: string; obras: number; m2: number }[];
   por_origen: { nombre: string; obras: number; sin_punto: number }[];

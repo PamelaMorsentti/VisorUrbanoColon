@@ -32,7 +32,7 @@ const ETIQUETAS_CALIDAD: Record<string, string> = {
   sin_legajo: "Sin número de legajo",
   sin_ncp: "Sin nomenclatura",
   ncp_no_encontrada: "Nomenclatura sin titular en el catastro",
-  sin_m2: "Sin superficie",
+  sin_m2: "Sin superficie declarada",
   m2_mayor_5000: "Superficie mayor a 5.000 m²",
 };
 
@@ -137,7 +137,7 @@ export default function TableroObrasPage() {
   const [datos, setDatos] = useState<Tablero | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [cargando, setCargando] = useState(false);
-  const [metrica, setMetrica] = useState<"obras" | "m2">("obras");
+  const [metrica, setMetrica] = useState<"obras" | "m2" | "m2_relevado">("obras");
   const [verTabla, setVerTabla] = useState(false);
   const [duplicados, setDuplicados] = useState<number | null>(null);
   const [periodos, setPeriodos] = useState<Set<string>>(() => new Set(PERIODOS.map(p => p.id)));
@@ -195,13 +195,16 @@ export default function TableroObrasPage() {
 
         {datos && (
           <>
-            <div className="grid grid-cols-2 md:grid-cols-4 xl:grid-cols-8 gap-3" data-testid="tablero-kpis">
+            <div className="grid grid-cols-2 md:grid-cols-4 xl:grid-cols-6 gap-3" data-testid="tablero-kpis">
               <Kpi titulo="Obras registradas" valor={fmt(t.obras)} detalle={t.anio_min ? `${t.anio_min}–${t.anio_max}` : undefined} />
               <Kpi titulo="Ubicadas en el mapa" valor={fmt(t.con_punto)} detalle={pct(t.con_punto, t.obras)} />
               <Kpi titulo="Sin ubicar" valor={fmt(t.sin_punto)} detalle="Abrir para ubicarlas" href="/admin/obras?q=sin%20ubicar" />
               <Kpi titulo="Nomenclatura en catastro" valor={fmt(t.ncp_en_catastro)} detalle={`${pct(t.ncp_en_catastro, t.con_ncp)} de las que tienen nomenclatura`} />
-              <Kpi titulo="Superficie total" valor={`${fmt(t.m2_total)} m²`} />
-              <Kpi titulo="A construir" valor={`${fmt(t.m2_a_construir)} m²`} />
+              <Kpi titulo="Superficie nueva" valor={`${fmt(t.m2_a_construir)} m²`} detalle="m² a construir declarados" />
+              <Kpi titulo="Superficie relevada" valor={`${fmt(t.m2_relevado)} m²`} detalle="existente sin antecedente, regularizada" />
+              <Kpi titulo="Con antecedente" valor={`${fmt(t.m2_antecedente)} m²`} detalle="ya aprobada antes: no se suma" />
+              <Kpi titulo="En trámite" valor={fmt(t.en_tramite)} detalle="observados, sin visar" href="/admin/obras?q=en%20tramite" />
+              <Kpi titulo="Varias parcelas" valor={fmt(t.multi_parcela)} detalle={`${fmt(t.parcelas)} parcelas en total`} />
               <Kpi titulo="Posibles duplicados" valor={duplicados == null ? "—" : fmt(duplicados)} detalle="Grupos para revisar" href="/admin/obras?vista=duplicados" />
               <Kpi titulo="Cargadas en el visor" valor={fmt(t.cargadas_visor)} detalle={isAdmin && datos.borradas ? `${datos.borradas} borrada(s) con respaldo` : undefined} />
             </div>
@@ -209,12 +212,12 @@ export default function TableroObrasPage() {
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
               <div className="lg:col-span-2">
                 <Panel
-                  titulo={metrica === "obras" ? "Obras visadas por año" : "Superficie visada por año (m²)"}
+                  titulo={metrica === "obras" ? "Obras visadas por año" : metrica === "m2" ? "Superficie nueva (a construir) por año, m²" : "Superficie relevada por año, m²"}
                   accion={
                     <div className="flex items-center gap-1 text-[11px]">
-                      {(["obras", "m2"] as const).map(m => (
+                      {(["obras", "m2", "m2_relevado"] as const).map(m => (
                         <button key={m} onClick={() => setMetrica(m)} className={`px-2 py-1 rounded-md border ${metrica === m ? "border-primary/50 text-foreground bg-primary/10" : "border-border text-muted-foreground"}`}>
-                          {m === "obras" ? "Obras" : "m²"}
+                          {m === "obras" ? "Obras" : m === "m2" ? "m² nuevos" : "m² relevados"}
                         </button>
                       ))}
                       <button onClick={() => setVerTabla(v => !v)} title="Ver como tabla" className={`ml-1 p-1 rounded-md border ${verTabla ? "border-primary/50 text-foreground" : "border-border text-muted-foreground"}`}><Table2 size={12} /></button>
@@ -224,8 +227,8 @@ export default function TableroObrasPage() {
                   {verTabla ? (
                     <div className="max-h-[260px] overflow-y-auto text-[11px]">
                       <table className="w-full tabular-nums">
-                        <thead className="text-muted-foreground"><tr><th className="text-left font-normal py-1">Año</th><th className="text-right font-normal">Obras</th><th className="text-right font-normal">m²</th></tr></thead>
-                        <tbody>{porAnio.map(r => <tr key={r.anio} className="border-t border-border/40"><td className="py-1">{r.anio}</td><td className="text-right">{fmt(r.obras)}</td><td className="text-right">{fmt(r.m2)}</td></tr>)}</tbody>
+                        <thead className="text-muted-foreground"><tr><th className="text-left font-normal py-1">Año</th><th className="text-right font-normal">Obras</th><th className="text-right font-normal">m² a construir</th><th className="text-right font-normal">m² relevados</th><th className="text-right font-normal">m² con antecedente</th></tr></thead>
+                        <tbody>{porAnio.map(r => <tr key={r.anio} className="border-t border-border/40"><td className="py-1">{r.anio}</td><td className="text-right">{fmt(r.obras)}</td><td className="text-right">{fmt(r.m2)}</td><td className="text-right">{fmt(r.m2_relevado)}</td><td className="text-right">{fmt(r.m2_antecedente)}</td></tr>)}</tbody>
                       </table>
                     </div>
                   ) : (
@@ -236,7 +239,7 @@ export default function TableroObrasPage() {
                           <XAxis dataKey="anio" tick={{ fill: TXT2, fontSize: 10 }} tickLine={false} axisLine={{ stroke: GRID }} interval="preserveStartEnd" minTickGap={14} />
                           <YAxis tick={{ fill: TXT2, fontSize: 10 }} tickLine={false} axisLine={false} width={48} tickFormatter={v => Number(v).toLocaleString("es-AR")} />
                           <Tooltip cursor={{ fill: "rgba(148,163,184,0.08)" }} content={<TooltipCaja unidad={metrica === "obras" ? "obras" : "m²"} />} />
-                          <Bar dataKey={metrica} fill={metrica === "obras" ? C1 : C3} radius={[4, 4, 0, 0]} maxBarSize={28} isAnimationActive={false} />
+                          <Bar dataKey={metrica} fill={metrica === "obras" ? C1 : metrica === "m2" ? C3 : C2} radius={[4, 4, 0, 0]} maxBarSize={28} isAnimationActive={false} />
                         </BarChart>
                       </ResponsiveContainer>
                     </div>

@@ -6,9 +6,10 @@ import {
 import { useAuth } from "@/contexts/AuthContext";
 import ParcelPickerMap from "@/components/ParcelPickerMap";
 import DuplicadosPanel from "@/components/DuplicadosPanel";
+import BalanceSuperficies from "@/components/BalanceSuperficies";
 import {
-  OBRA_FORM_VACIA, borrarObra, buscarObras, filaAForm, guardarObra, historialObra,
-  type CambioObra, type ObraFila, type ObraForm,
+  OBRA_FORM_VACIA, borrarObra, buscarObras, filaAForm, guardarObra, historialObra, parcelaParaSelector, ubicarParcela,
+  type CambioObra, type ObraFila, type ObraForm, type ParcelaObra,
 } from "@/lib/obrasAdmin";
 
 const CAMPOS: { key: keyof ObraForm; label: string; tipo?: "date" | "num"; ancho?: "full"; ayuda?: string }[] = [
@@ -61,6 +62,7 @@ export default function AdminObrasPage() {
   const [msg, setMsg] = useState<{ ok: boolean; texto: string } | null>(null);
   const [historial, setHistorial] = useState<CambioObra[] | null>(null);
   const [mapaAbierto, setMapaAbierto] = useState(false);
+  const [parcelaAUbicar, setParcelaAUbicar] = useState<ParcelaObra | null>(null);
   const [confirmarBorrado, setConfirmarBorrado] = useState(false);
   const [vista, setVista] = useState<"lista" | "duplicados">(
     () => (new URLSearchParams(window.location.search).get("vista") === "duplicados" ? "duplicados" : "lista"));
@@ -199,6 +201,11 @@ export default function AdminObrasPage() {
 
   const editando = nueva || seleccion != null;
   const soloLectura = !isAdmin;
+  // Obras de planillas: superficies y ubicación van por parcela.
+  const parcelas = !nueva ? (seleccion?.parcelas ?? []) : [];
+  const porParcela = parcelas.length > 0 && seleccion?.origen !== "carga_visor";
+  const camposVisibles = porParcela ? CAMPOS.filter(c => !c.key.startsWith("m2_")) : CAMPOS;
+  const suma = (k: keyof ParcelaObra) => parcelas.reduce((a, p) => a + (Number(p[k]) || 0), 0);
 
   return (
     <div className="min-h-screen flex flex-col text-foreground" style={{ background: "hsl(220 16% 9%)" }}>
@@ -243,6 +250,7 @@ export default function AdminObrasPage() {
             </div>
             <button type="submit" className="px-3 py-1.5 text-xs rounded-lg border border-border bg-card hover:text-foreground text-muted-foreground">Buscar</button>
             <button type="button" onClick={() => { setQ("sin ubicar"); void buscar("sin ubicar"); }} className="px-2.5 py-1.5 text-xs rounded-lg border border-amber-500/30 text-amber-300 hover:bg-amber-500/10" title="Obras sin punto en el mapa">Sin ubicar</button>
+            <button type="button" onClick={() => { setQ("en tramite"); void buscar("en tramite"); }} className="px-2.5 py-1.5 text-xs rounded-lg border border-sky-500/30 text-sky-300 hover:bg-sky-500/10" title="Trámites observados o en curso">En trámite</button>
           </form>
           <div className="px-3 pb-1 text-[10px] text-muted-foreground">
             {buscando ? "Buscando…" : `${lista.length} obra(s)${lista.length >= 150 ? " — se muestran las primeras 150, afiná la búsqueda" : ""}`}
@@ -257,7 +265,10 @@ export default function AdminObrasPage() {
               >
                 <div className="flex items-baseline gap-2 text-xs">
                   <span className="font-semibold">{o.legajo ? `Legajo ${o.legajo}` : "Sin legajo"}</span>
-                  {o.fecha_visado && <span className="text-muted-foreground">{o.fecha_visado}</span>}
+                  {o.fecha_visado ? <span className="text-muted-foreground">{o.fecha_visado}</span>
+                    : o.anio ? <span className="text-muted-foreground">{o.anio}</span> : null}
+                  {o.estado === "en_tramite" && <span className="text-[10px] text-sky-300">en trámite</span>}
+                  {(o.parcelas?.length ?? 0) > 1 && <span className="text-[10px] text-sky-300">{o.parcelas?.length} parcelas</span>}
                   <span className="flex-1" />
                   {o.lon == null && <span className="text-[10px] text-amber-400" title="Sin ubicación en el mapa">sin punto</span>}
                 </div>
@@ -290,7 +301,7 @@ export default function AdminObrasPage() {
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                {CAMPOS.map(c => (
+                {camposVisibles.map(c => (
                   <label key={c.key} className={c.ancho === "full" ? "sm:col-span-2" : ""}>
                     <span className="block text-[10px] font-semibold text-muted-foreground uppercase tracking-wider mb-1">{c.label}</span>
                     <input
@@ -306,6 +317,60 @@ export default function AdminObrasPage() {
                 ))}
               </div>
 
+              {porParcela && (
+                <div className="rounded-lg border border-border/60 bg-card/30 p-3 space-y-3" data-testid="parcelas-legajo">
+                  <div className="flex items-center gap-2">
+                    <MapPin size={13} className="text-primary" />
+                    <span className="text-xs font-semibold">
+                      {parcelas.length === 1 ? "Parcela y superficies" : `El legajo abarca ${parcelas.length} parcelas`}
+                    </span>
+                    {seleccion?.estado === "en_tramite" && <span className="text-[10px] text-sky-300">en trámite</span>}
+                  </div>
+                  {parcelas.map(p => (
+                    <div key={p.id} className="rounded-md bg-black/20 p-2.5 space-y-1.5 text-[11px]">
+                      <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                        <span className="font-semibold">Parcela {p.orden}</span>
+                        <span className="font-mono text-muted-foreground">{p.ncp ?? "sin nomenclatura"}</span>
+                        {p.nomenclatura && <span className="text-muted-foreground">Sec {p.nomenclatura.seccion} · Gr {p.nomenclatura.grupo} · Mz {p.nomenclatura.manzana} · Pc {p.nomenclatura.parcela}</span>}
+                        <div className="flex-1" />
+                        <span className={p.lon != null ? "text-emerald-300" : "text-amber-300"}>{p.lon != null ? "con punto" : "sin punto"}</span>
+                        {!soloLectura && (
+                          <button type="button" onClick={() => setParcelaAUbicar(p)} className="px-2 py-0.5 rounded-md border border-primary/40 text-primary hover:bg-primary/10">
+                            {p.lon != null ? "Corregir ubicación" : "Ubicar en el mapa"}
+                          </button>
+                        )}
+                      </div>
+                      <div className="text-muted-foreground">
+                        {[p.partida_municipal && `Partida munic. ${p.partida_municipal}`, p.partida_provincial && `prov. ${p.partida_provincial}`,
+                          p.plano_mensura && `Plano ${p.plano_mensura}`, p.manzana && `Mz ${p.manzana}`, p.parcela && `Pc ${p.parcela}`,
+                          p.ex_quinta && `Ex quinta ${p.ex_quinta}`, p.concesion && `Concesión ${p.concesion}`, p.ubicacion].filter(Boolean).join(" · ")}
+                      </div>
+                      <BalanceSuperficies datos={p} compacto />
+                      {(p.terreno != null || p.fos != null || p.fot != null) && (
+                        <div className="text-muted-foreground tabular-nums">
+                          {[p.terreno != null && `Terreno ${Number(p.terreno).toLocaleString("es-AR", { maximumFractionDigits: 2 })} m²`,
+                            p.fos != null && `FOS ${Number(p.fos).toLocaleString("es-AR", { maximumFractionDigits: 3 })}`,
+                            p.fot != null && `FOT ${Number(p.fot).toLocaleString("es-AR", { maximumFractionDigits: 3 })}`].filter(Boolean).join(" · ")}
+                        </div>
+                      )}
+                      {p.observaciones && <div className="italic text-muted-foreground">{p.observaciones}</div>}
+                      {p.ubicado_por && <div className="text-[10px] text-muted-foreground">Ubicada por: {p.ubicado_por}</div>}
+                    </div>
+                  ))}
+                  {parcelas.length > 1 && (
+                    <div className="space-y-1">
+                      <div className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wider">Total del legajo</div>
+                      <BalanceSuperficies datos={{
+                        m2_antecedente_vivienda: suma("m2_antecedente_vivienda"), m2_antecedente_local: suma("m2_antecedente_local"),
+                        m2_relevado_vivienda: suma("m2_relevado_vivienda"), m2_relevado_local: suma("m2_relevado_local"),
+                        m2_a_construir_vivienda: suma("m2_a_construir_vivienda"), m2_a_construir_local: suma("m2_a_construir_local"),
+                      }} />
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {!porParcela && (
               <div className="rounded-lg border border-border/60 bg-card/30 p-3 space-y-2">
                 <div className="flex items-center gap-2">
                   <MapPin size={13} className="text-primary" />
@@ -341,6 +406,7 @@ export default function AdminObrasPage() {
                   )}
                 </div>
               </div>
+              )}
 
               {isAdmin && (
                 <label className="block">
@@ -403,6 +469,34 @@ export default function AdminObrasPage() {
         </section>
       </div>
 
+      {parcelaAUbicar && seleccion && (
+        <ParcelPickerMap
+          ncpInicial={parcelaAUbicar.ncp || undefined}
+          lonInicial={parcelaAUbicar.lon ?? null}
+          latInicial={parcelaAUbicar.lat ?? null}
+          datos={{
+            legajo: `${seleccion.legajo ?? "s/n"}${parcelas.length > 1 ? ` · parcela ${parcelaAUbicar.orden} de ${parcelas.length}` : ""}`,
+            ubicacion: parcelaAUbicar.ubicacion ?? seleccion.ubicacion,
+            direccion: seleccion.direccion_obra,
+            ncp: parcelaAUbicar.ncp,
+            planilla: parcelaParaSelector(parcelaAUbicar),
+          }}
+          onCerrar={() => setParcelaAUbicar(null)}
+          onElegir={async p => {
+            const id = seleccion.id;
+            try {
+              await ubicarParcela(parcelaAUbicar.id, p.ncp, p.lon, p.lat, motivo);
+              setParcelaAUbicar(null);
+              const r = await buscarObras(id, 1);
+              if (r[0]) { setSeleccion(r[0]); setForm(filaAForm(r[0])); setLista(l => l.map(o => (o.id === id ? r[0] : o))); }
+              setMsg({ ok: true, texto: `Parcela ${parcelaAUbicar.orden} ubicada.` });
+            } catch (e) {
+              setParcelaAUbicar(null);
+              setMsg({ ok: false, texto: e instanceof Error ? e.message : String(e) });
+            }
+          }}
+        />
+      )}
       {mapaAbierto && (
         <ParcelPickerMap
           ncpInicial={form.ncp || undefined}

@@ -39,6 +39,20 @@ export interface ObraDeParcela {
   m2_total: number | null;
   /** 'exacta' o 'aproximada' (nomenclatura de la planilla sin sección). */
   coincidencia?: string | null;
+  anio?: number | null;
+  estado?: string | null;
+  condicion?: string | null;
+  parcelas_cantidad?: number | null;
+  m2_antecedente_vivienda?: number | null;
+  m2_antecedente_local?: number | null;
+  m2_relevado_vivienda?: number | null;
+  m2_relevado_local?: number | null;
+  m2_a_construir_vivienda?: number | null;
+  m2_a_construir_local?: number | null;
+  fos?: number | null;
+  fot?: number | null;
+  terreno?: number | null;
+  observaciones?: string | null;
 }
 
 function mensajeError(err: { message?: string; code?: string } | null): string {
