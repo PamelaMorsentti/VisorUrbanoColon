@@ -1903,10 +1903,19 @@ export default function MapViewer() {
               featureLayer.setStyle(getZonaStyle(rawProps.ZONA as string));
             });
           } else {
-            const fillPropio = CAPAS_COLOR_PROPIO.has(layerId) && typeof rawProps._fill === "string" ? (rawProps._fill as string) : null;
-            const estiloPropio = fillPropio ? { ...baseStyle, fillColor: fillPropio, color: fillPropio } : baseStyle;
-            const hoverStyle = { ...estiloPropio, weight: (estiloPropio.weight || 1) + 1 };
-            featureLayer.on("mouseover", () => featureLayer.setStyle(hoverStyle));
+            // Al pasar el mouse se guarda el estilo que tiene el elemento en ese momento
+            // (color propio, punto detectado/estimado, filtros) y al salir se restaura
+            // ese mismo estilo. Antes se restauraba el estilo genérico de la capa y
+            // los puntos o polígonos con color propio quedaban grises o sin relleno.
+            let estiloAntes: L.PathOptions | null = null;
+            const copiarEstilo = (o: L.PathOptions): L.PathOptions => ({
+              color: o.color, weight: o.weight, opacity: o.opacity, fillColor: o.fillColor,
+              fillOpacity: o.fillOpacity, dashArray: o.dashArray, fill: o.fill, stroke: o.stroke,
+            });
+            featureLayer.on("mouseover", () => {
+              estiloAntes = copiarEstilo(featureLayer.options as L.PathOptions);
+              featureLayer.setStyle({ weight: (estiloAntes.weight ?? 1) + 1 });
+            });
             featureLayer.on("mouseout", () => {
               // For manzana in density mode: restore density color instead of base color
               if (layerId === "manzana" && densidadActiveRef.current && densidadDataRef.current) {
@@ -1929,8 +1938,8 @@ export default function MapViewer() {
                 } else {
                   featureLayer.setStyle({ fillColor: "#f59e0b", fillOpacity: 0.32, color: "#b45309", weight: 0.7, opacity: 0.85 });
                 }
-              } else {
-                featureLayer.setStyle(estiloPropio);
+              } else if (estiloAntes) {
+                featureLayer.setStyle(estiloAntes);
               }
             });
           }
