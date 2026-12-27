@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Lock, ShieldCheck, Loader2 } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
 import { canSeePersonalData } from "@/lib/auth";
+import BalanceSuperficies, { tieneSuperficies } from "@/components/BalanceSuperficies";
 import {
   consultarObrasDeParcela,
   consultarTitular,
@@ -101,7 +102,9 @@ export default function PrivateParcelData({ ncp }: { ncp: string }) {
               <div key={`${o.legajo ?? ""}-${i}`} className="border-t border-border/40 pt-1 mt-1">
                 <div className="text-foreground">
                   {o.legajo ? `Legajo ${o.legajo}` : "Sin legajo"}
-                  {o.fecha_visado && <span className="text-muted-foreground"> · {o.fecha_visado}</span>}
+                  {o.fecha_visado ? <span className="text-muted-foreground"> · {o.fecha_visado}</span>
+                    : o.anio ? <span className="text-muted-foreground"> · {o.anio}</span> : null}
+                  {o.estado === "en_tramite" && <span className="text-sky-300"> · en trámite</span>}
                   {o.coincidencia === "aproximada" && (
                     <span className="text-amber-400" title="La nomenclatura de la planilla de obras no tiene sección; se asoció por manzana y parcela."> · coincidencia aprox.</span>
                   )}
@@ -109,15 +112,25 @@ export default function PrivateParcelData({ ncp }: { ncp: string }) {
                 {(o.tipo || o.destino_uso) && (
                   <div className="text-muted-foreground">{[o.tipo, o.destino_uso].filter(Boolean).join(" · ")}</div>
                 )}
+                {(o.parcelas_cantidad ?? 1) > 1 && (
+                  <div className="text-sky-300">El legajo abarca {o.parcelas_cantidad} parcelas; las superficies son las de esta parcela.</div>
+                )}
                 {personal && o.propietario && <div>Propietario: {o.propietario}</div>}
                 {o.profesional && <div>Profesional: {o.profesional}</div>}
                 {o.constructor && <div>Constructor: {o.constructor}</div>}
-                {o.m2_total != null && (
+                {tieneSuperficies(o) ? (
+                  <div className="mt-1"><BalanceSuperficies datos={o} compacto /></div>
+                ) : o.m2_total != null && Number(o.m2_total) > 0 ? (
+                  <div className="text-muted-foreground">{Number(o.m2_total).toLocaleString("es-AR", { maximumFractionDigits: 2 })} m² (sin desglose)</div>
+                ) : null}
+                {(o.fos != null || o.fot != null || o.terreno != null) && (
                   <div className="text-muted-foreground">
-                    {Number(o.m2_total).toLocaleString("es-AR", { maximumFractionDigits: 2 })} m²
-                    {Number(o.m2_total) > 20000 && <span className="text-amber-400"> · revisar dato</span>}
+                    {[o.terreno != null && `Terreno ${Number(o.terreno).toLocaleString("es-AR", { maximumFractionDigits: 2 })} m²`,
+                      o.fos != null && `FOS ${Number(o.fos).toLocaleString("es-AR", { maximumFractionDigits: 2 })}`,
+                      o.fot != null && `FOT ${Number(o.fot).toLocaleString("es-AR", { maximumFractionDigits: 2 })}`].filter(Boolean).join(" · ")}
                   </div>
                 )}
+                {personal && o.observaciones && <div className="text-muted-foreground italic">{o.observaciones}</div>}
               </div>
             ))}
           </div>

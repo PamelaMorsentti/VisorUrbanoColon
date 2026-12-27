@@ -82,3 +82,27 @@ cuyas obras no se contradicen en legajo, fecha, ubicación, nomenclatura, m² y 
 propietarios/profesionales/constructores distintos. Conserva la copia con más datos y borra las otras con respaldo.
 `09_identicas_criterio_ampliado.sql` amplía el criterio: expediente comparado por sus dígitos, nomenclatura
 con o sin sección/grupo (queda la completa) y m² con hasta 0,5 m² de diferencia.
+
+## Obras por parcela desde las planillas (`10` y `11`)
+
+Las planillas de Obras Privadas registran un legajo en una o varias filas: una por parcela, con sus
+partidas, superficies (antecedente / relevada / a construir, vivienda y local), FOS, FOT y observaciones.
+Las celdas del legajo (legajo, expediente, ingreso, condición, fecha de visado) están combinadas.
+
+1. `scripts/obras/exportar_planillas.py CARPETA_EXCEL SALIDA` lee `LISTADO PLANOS-DICIEMBRE-2024.xlsx`
+   (1975–2024) y `LISTADO PLANOS-DICIEMBRE-2026.xlsm` (2025, 2026, Observados) y genera
+   `planilla_obras.csv` y `planilla_parcelas.csv` (con datos personales: fuera del repositorio).
+   Agrupa filas por celdas combinadas o por filas de continuación sin combinar; corrige partidas que
+   Excel guardó como decimales (5,961 → 5961); omite filas de legajos reservados sin datos; marca
+   "ANTECEDENTE" como antecedente (no es obra nueva) y Observados como en trámite; ubica cada parcela
+   por partida municipal (OBJETO), grupo + manzana + parcela o manzana + parcela.
+2. `10_obras_por_parcela_estructura.sql`: columnas nuevas en `core.obras`, tabla `core.obras_parcelas`
+   y tablas de importación.
+3. Importar los dos CSV en `core.planilla_obras_import` y `core.planilla_parcelas_import`.
+4. `11_obras_por_parcela_cargar.sql`: respalda todo (`privado.obras_respaldo_20261227`), reemplaza las
+   obras de planillas y listados, conserva las del visor y las del índice de PDF que las planillas no
+   tienen, recupera los puntos corregidos a mano y actualiza mapa, ficha, búsqueda y tablero.
+   La segunda corrida no borra nada.
+
+Estadísticas: superficie nueva = a construir; relevada = existente regularizada; con antecedente se
+muestra aparte y no se suma (ya estaba aprobada). Trámites en curso y antecedentes no cuentan como visados.

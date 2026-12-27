@@ -70,3 +70,5 @@ artifacts/colon-3d/public/data/planos/obras-admin.geojson
 privado/
 *titulares*.csv
 __pycache__/
+planilla_*.csv
+planillas_resumen.json
