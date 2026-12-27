@@ -63,6 +63,16 @@ tramos = {
     "San Martín": S, "Pte. Perón": P, "A. Peyret": Y, "J. J. Paso": J, "Av. Quirós": Q,
     "Paysandú (Peyret a Perón)": recortar(PY, lambda x, y: lado(sY, x, y, SE) != lado(sP, x, y, SE)),
 }
+# Camino Costero Norte (continuación de Peyret pasando Batalla de Cepeda) y Sur (de Ansaldi y Bernard
+# al arroyo de la Leche): no están en la capa de calles; traza aproximada siguiendo el borde
+# de las parcelas costeras. Se usa una tolerancia mayor.
+def traza(pts): return transform(fw, LineString(pts))
+COSTEROS = {
+    "Camino Costero Norte (traza aproximada)": traza([(-58.14405,-32.20913),(-58.1458,-32.2050),(-58.1475,-32.2030),(-58.1488,-32.2010),(-58.1520,-32.2009)]),
+    "Camino Costero Sur (traza aproximada)": traza([(-58.12948,-32.22662),(-58.1282,-32.2285),(-58.1276,-32.2300),(-58.1272,-32.2318),(-58.1262,-32.2334),(-58.1250,-32.2352)]),
+}
+TOL = {k: 20.0 for k in COSTEROS}
+tramos.update(COSTEROS)
 FRENTE = 12.0  # m desde el eje de calle hasta la línea municipal
 
 out = []; cuenta = {"ZONA_1": 0, "ZONA_2": 0}
@@ -75,8 +85,9 @@ for f in parc:
         motivos.append("Entre Urquiza y San Martín (transversales)")
     borde = g.boundary
     for nombre, l in tramos.items():
-        if l.is_empty or g.distance(l) > FRENTE: continue
-        if borde.intersection(l.buffer(FRENTE)).length >= 3:
+        t = TOL.get(nombre, FRENTE)
+        if l.is_empty or g.distance(l) > t: continue
+        if borde.intersection(l.buffer(t)).length >= 3:
             motivos.append("Frente a " + nombre)
     z = "ZONA_1" if motivos else "ZONA_2"
     cuenta[z] += 1
@@ -89,7 +100,7 @@ zona1 = unary_union([transform(fw, shape(o["geometry"])).buffer(FRENTE) for o in
 res = {"type": "FeatureCollection", "metadata": {
         "fuente": "Código Tributario Municipal de Colón, parte impositiva (dic. 2026), Art. 225",
         "regla": "Zona 1: parcelas con frente a los tramos del Art. 225 y parcelas entre Urquiza y San Martín, de Av. Quirós a Bv. González-Sanguinetti. Zona 2: el resto.",
-        "pendiente": "Camino Costero Norte y Sur: no figura en la capa de calles"},
+        "nota": "Camino Costero Norte y Sur: traza aproximada (no figura en la capa de calles)"},
        "features": [{"type": "Feature", "geometry": mapping(transform(bw, zona1.simplify(0.5))),
                      "properties": {"zona": "Zona 1", "parcelas": len(out)}}]}
 json.dump(res, open(sys.argv[2], "w", encoding="utf-8"), ensure_ascii=False)

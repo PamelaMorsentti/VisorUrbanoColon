@@ -732,6 +732,9 @@ function getLabelText(layerId: string, props: Record<string, unknown>, index: nu
 
 // ─── Styles ──────────────────────────────────────────────────────────────────
 
+// Capas cuyos polígonos traen su color en la propiedad `_fill`.
+const CAPAS_COLOR_PROPIO = new Set(["zonas_arbolado", "categorias_tgi"]);
+
 function getLayerStyle(layerId: string): L.PathOptions {
   switch (layerId) {
     case "manzana":    return { fillColor: "#7c8799", fillOpacity: 0.22, color: "#9aa8bd", weight: 0.8, opacity: 0.55 };
@@ -758,6 +761,7 @@ function getLayerStyle(layerId: string): L.PathOptions {
     case "grupo":      return { fillColor: "#7c3aed", fillOpacity: 0.10, color: "#7c3aed", weight: 1, opacity: 0.6 };
     case "zonas":      return { fillOpacity: 0.18, weight: 2, opacity: 0.9 };
     case "zona_actividades": return { fillColor: "#a855f7", fillOpacity: 0.35, color: "#7e22ce", weight: 0.6, opacity: 0.8 };
+    case "categorias_tgi":   return { fillColor: "#94a3b8", fillOpacity: 0.4, color: "#475569", weight: 0.5, opacity: 0.7 };
     case "zonas_arbolado":   return { fillColor: "#22c55e", fillOpacity: 0.22, color: "#15803d", weight: 1.5, opacity: 0.9 };
     default:           return { fillColor: "#4b5563", fillOpacity: 0.5, color: "#6b7280", weight: 1 };
   }
@@ -1775,7 +1779,7 @@ export default function MapViewer() {
           return getZonaStyle(feature.properties.ZONA as string);
         }
 
-        if (layerId === "zonas_arbolado" && typeof feature?.properties?._fill === "string") {
+        if (CAPAS_COLOR_PROPIO.has(layerId) && typeof feature?.properties?._fill === "string") {
           const c = feature.properties._fill as string;
           return { ...baseStyle, fillColor: c, color: c };
         }
@@ -1816,7 +1820,7 @@ export default function MapViewer() {
             if (area > 0) displayProps = { ...displayProps, AREA: Math.round(area) };
           }
         }
-        if (layerId === "zonas_arbolado") {
+        if (CAPAS_COLOR_PROPIO.has(layerId)) {
           const { _fill: _omit, ...resto } = displayProps;
           void _omit;
           displayProps = resto;
@@ -1880,7 +1884,7 @@ export default function MapViewer() {
               featureLayer.setStyle(getZonaStyle(rawProps.ZONA as string));
             });
           } else {
-            const fillPropio = layerId === "zonas_arbolado" && typeof rawProps._fill === "string" ? (rawProps._fill as string) : null;
+            const fillPropio = CAPAS_COLOR_PROPIO.has(layerId) && typeof rawProps._fill === "string" ? (rawProps._fill as string) : null;
             const estiloPropio = fillPropio ? { ...baseStyle, fillColor: fillPropio, color: fillPropio } : baseStyle;
             const hoverStyle = { ...estiloPropio, weight: (estiloPropio.weight || 1) + 1 };
             featureLayer.on("mouseover", () => featureLayer.setStyle(hoverStyle));
