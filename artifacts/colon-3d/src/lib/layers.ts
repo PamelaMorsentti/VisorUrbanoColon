@@ -201,8 +201,8 @@ export const LAYERS: LayerDef[] = [
     group: "Infraestructura",
     description: "Canales, zanjas, escurrimientos y puentes o alcantarillas de la restitución cartográfica municipal (2006). Verificar el estado actual.",
     legend: [
-      { color: "#ef4444", label: "Canal · 92" }, { color: "#3b82f6", label: "Zanja / acequia · 353" },
-      { color: "#22c55e", label: "Escurrimiento · 282" }, { color: "#f59e0b", label: "Puente / alcant. · 821" },
+      { color: "#ef4444", label: "Canal · 92" }, { color: "#3b82f6", label: "Zanja · 353" },
+      { color: "#22c55e", label: "Escurrimiento · 282" }, { color: "#f59e0b", label: "Alcantarilla · 821" },
     ],
   },
   {
