@@ -733,7 +733,7 @@ function getLabelText(layerId: string, props: Record<string, unknown>, index: nu
 // ─── Styles ──────────────────────────────────────────────────────────────────
 
 // Capas cuyos polígonos traen su color en la propiedad `_fill`.
-const CAPAS_COLOR_PROPIO = new Set(["zonas_arbolado", "categorias_tgi", "pavimento", "cordon_cuneta", "red_agua", "red_cloacal"]);
+const CAPAS_COLOR_PROPIO = new Set(["zonas_arbolado", "categorias_tgi", "pavimento", "cordon_cuneta", "red_agua", "red_cloacal", "desagues_pluviales", "agua_instalaciones"]);
 
 function getLayerStyle(layerId: string): L.PathOptions {
   switch (layerId) {
@@ -746,6 +746,7 @@ function getLayerStyle(layerId: string): L.PathOptions {
     case "cordon_cuneta": return { color: "#2563eb", weight: 3.5, opacity: 0.9 };
     case "red_agua":   return { color: "#3b82f6", weight: 2, opacity: 0.9 };
     case "red_cloacal": return { color: "#22c55e", weight: 2, opacity: 0.9 };
+    case "desagues_pluviales": return { color: "#3b82f6", weight: 2.5, opacity: 0.95 };
     case "municipio":  return { fillColor: "transparent", fillOpacity: 0, color: "#60a5fa", weight: 2.5, opacity: 0.95, dashArray: "8 5" };
     case "municipio_radio_urbano": return { fillColor: "#3b82f6", fillOpacity: 0.07, color: "#93c5fd", weight: 1.5, opacity: 0.85, dashArray: "4 3" };
     case "seccion":    return { fillColor: "transparent", fillOpacity: 0, color: "#a78bfa", weight: 1.5, opacity: 0.8, dashArray: "5 3" };
@@ -847,6 +848,8 @@ function getPointLayer(layerId: string, latlng: L.LatLng, feature?: { properties
   if (layerId in OSM_COLORS) { color = OSM_COLORS[layerId]; radius = 5; }
   else if (layerId === "postes") { color = "#fbbf24"; radius = 2.5; }
   else if (layerId === "bocas") { color = "#38bdf8"; radius = 4.5; }
+  else if (layerId === "bocas_registro_cloaca") { color = "#15803d"; radius = 3.5; }
+  if (typeof feature?.properties?._fill === "string") { color = feature.properties._fill as string; radius = Math.max(radius, 4.5); }
   return L.circleMarker(latlng, { radius, fillColor: color, fillOpacity: 0.85, color: "#fff", weight: 1, opacity: 0.9 });
 }
 

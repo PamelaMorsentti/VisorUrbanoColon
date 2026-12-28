@@ -34,6 +34,9 @@ for L,g in lineas(12682,-8996):
     elif L in('RED A EJECUTAR','RED 1RA ETAPA'): red.append((g,None,None,'A ejecutar' if 'EJECUTAR' in L else 'Red 1ª etapa'))
 anios=[(g,int(re.search(r'20\d\d',L).group())) for L,g in lineas(27091,-8996) if re.match(r'AGUA 20\d\d$',L)]
 tree=STRtree([a[0] for a in anios])
+# Red abastecida por cada pozo (copia por año del plano: capas POZO FONAVI, OMBU, HIPOLITO, CAMPITO)
+pozos=[(g,L.replace('POZO ','').title().replace('Fonavi','Fonavi').replace('Ombu','Ombú').replace('Hipolito','Hipólito')) for L,g in lineas(27091,-8996) if L.startswith('POZO ')]
+ptree=STRtree([p[0] for p in pozos])
 feats=[];km=collections.Counter()
 for g,mat,diam,estado in red:
     if g.length<2: continue
@@ -41,7 +44,10 @@ for g,mat,diam,estado in red:
     for i in tree.query(g.buffer(8)):
         a=anios[i]
         if g.intersection(a[0].buffer(8)).length>=0.5*g.length: anio=a[1]; break
-    p={'MATERIAL':mat or 'Sin dato','DIAMETRO_MM':diam,'ESTADO':estado,'AÑO':anio or 'Anterior a 2004 o sin año','LARGO_M':round(g.length),
+    pozo=None
+    for i in ptree.query(g.buffer(8)):
+        if g.intersection(pozos[i][0].buffer(8)).length>=0.5*g.length: pozo='Pozo '+pozos[i][1]; break
+    p={'MATERIAL':mat or 'Sin dato','ABASTECIDA_POR':pozo,'DIAMETRO_MM':diam,'ESTADO':estado,'AÑO':anio or 'Anterior a 2004 o sin año','LARGO_M':round(g.length),
        'FUENTE':'Plano municipal de red de agua (actualizado 29/11/2021), esquemático: ubicación aproximada'}
     km[(mat,diam,estado)]+=g.length/1000
     gg=mapping(transform(bw,g)); gg={'type':gg['type'],'coordinates':[[round(c[0],6),round(c[1],6)] for c in gg['coordinates']]}
