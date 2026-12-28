@@ -179,6 +179,9 @@ importers:
       maplibre-gl:
         specifier: ^5.23.0
         version: 5.23.0
+      proj4:
+        specifier: ^2.20.8
+        version: 2.20.8
       shpjs:
         specifier: ^6.2.0
         version: 6.2.0
