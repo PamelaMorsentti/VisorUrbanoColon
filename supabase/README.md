@@ -106,3 +106,8 @@ Las celdas del legajo (legajo, expediente, ingreso, condición, fecha de visado)
 
 Estadísticas: superficie nueva = a construir; relevada = existente regularizada; con antecedente se
 muestra aparte y no se suma (ya estaba aprobada). Trámites en curso y antecedentes no cuentan como visados.
+
+## 13 — Actualizar parcelas
+`13_parcelas_vinculos.sql` crea `parcelas_vinculos(ncps)` (solo administrador): cuántos titulares y obras
+guardados tiene cada nomenclatura. La pantalla **Actualizar parcelas** (menú de la administradora) la usa
+para avisar qué datos quedarían sin parcela antes de publicar una capa nueva.

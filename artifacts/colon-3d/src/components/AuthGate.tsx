@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Shield, User, Eye, Lock, X, LogOut, ChevronDown, Database, ClipboardPen, Building2 } from "lucide-react";
+import { Shield, User, Eye, Lock, X, LogOut, ChevronDown, Database, ClipboardPen, Building2, FileUp } from "lucide-react";
 import { useLocation } from "wouter";
 import { useAuth } from "@/contexts/AuthContext";
 import { ROLE_LABELS, ROLE_BADGES, type Role } from "@/lib/auth";
@@ -90,6 +90,13 @@ export function AuthButton({
               >
                 <Database size={12} />
                 Panel admin de datos
+              </button>
+              <button
+                onClick={() => { setMenuOpen(false); navigate("/admin/parcelas"); }}
+                className="w-full flex items-center gap-2 px-3 py-2 text-xs text-muted-foreground hover:text-foreground hover:bg-card/50 transition-colors"
+              >
+                <FileUp size={12} />
+                Actualizar parcelas
               </button>
 
             </>
